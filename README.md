@@ -4,6 +4,8 @@ A seeded score-chasing rogue-like where you are a mosquito. Sneak through an iso
 things, enrage someone, land on them, pass the bite check, and get out. Eight people, in a fixed
 order, in rooms that change with the seed. There are no upgrades: the score is the point.
 
+**[Play it in your browser](https://jaceur.github.io/small-nuisance/)**
+
 Plain JavaScript, Canvas and Web Audio. No dependencies and no build step.
 
 ![Own goal: they swatted their own cactus](docs/room.jpg)
