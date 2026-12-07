@@ -2,12 +2,13 @@
 // so the tests can play the whole game without a browser.
 import { Rng } from "./rng.js";
 import { PEOPLE } from "./people.js";
-import { PROPS, propLabel } from "./furniture.js";
+import { PROPS, propLabel, wreckPrims } from "./furniture.js";
+import { primBounds } from "./iso.js";
 import { Dial } from "./dial.js";
 import { skeleton } from "./body.js";
 import { buildCourse, generateLevel, dist } from "./level.js";
 import { makeAnimal, updateAnimal, wakeAnimal } from "./animal.js";
-import { SWITCH_RAGE, BUZZ_RANGE, BUZZ_RATE, CHAIN_TIME, GUST, HIDE_DELAY, LOSE_TIME, MISS_RAGE, QUIET_PACE, RAGE_COOL, Tally, gradeFor, roomMax, tierFor } from "./chaos.js";
+import { CHIP_RAGE, SWITCH_RAGE, BUZZ_RANGE, BUZZ_RATE, CHAIN_TIME, GUST, HIDE_DELAY, LOSE_TIME, MISS_RAGE, QUIET_PACE, RAGE_COOL, Tally, gradeFor, roomMax, tierFor } from "./chaos.js";
 
 export const SPEED = 4.2;
 const FLY_Z = 1.2;
@@ -138,6 +139,7 @@ export class World {
     for (const f of this.popups) f.t += dt;
     this.popups = this.popups.filter((f) => f.t < 1.4);
     for (const pr of this.level.props) if (pr.done) pr.t += dt;
+    for (const pr of this.level.props) if (pr.fall) this.falling(pr, dt);
 
     if (this.phase === "bite") return this.updateBite(dt, input);
     if (this.phase === "hurt" || this.phase === "done") return;
@@ -697,6 +699,7 @@ export class World {
       for (const pr of this.level.props) {
         if (!pr.done && PROPS[pr.kind].knock && dist(pr.x, pr.y, sw.x, sw.y) < sw.r + 0.2) this.useProp(pr, "person");
       }
+      this.hitFurniture(sw.x, sw.y, "person");
       if (gap < sw.r * 2.4) this.score("dodge", pl.x, pl.y, pl.z);
     } else if (sw.phase === "slam" && sw.t > 0.22) {
       sw.phase = "idle";
@@ -794,7 +797,7 @@ export class World {
     prop.t = 0;
     prop.by = by;
     this.updateEffects();
-    this.emit("prop", { sound: info.sound, by });
+    this.emit("prop", { sound: info.sound, by, prop });
     const z = prop.z + 0.9;
     if (by === "pet") this.score("pet", prop.x, prop.y, z);
     if (by === "person" && !this.score("own", prop.x, prop.y, z)) this.score("barge", prop.x, prop.y, z);
@@ -815,6 +818,58 @@ export class World {
         this.say(p, [info.line]);
       }
     }
+  }
+
+  /**
+   * A hard knock (a swat, a pet landing) on whatever breakable furniture is under (x, y).
+   * Each knock takes a chip off it; the last one wrecks it. Returns the piece hit, if any.
+   */
+  hitFurniture(x, y, by) {
+    const it = this.level.items.find((i) => i.hp > 0 && !i.tall && x > i.x0 - 0.15 && x < i.x1 + 0.15 && y > i.y0 - 0.15 && y < i.y1 + 0.15);
+    if (!it) return null;
+    it.hp--;
+    it.hitT = this.time;
+    this.emit("chip", { item: it, x: clamp(x, it.x0, it.x1), y: clamp(y, it.y0, it.y1), z: it.h, by, last: it.hp === 0 });
+    if (it.hp > 0) {
+      this.addRage(CHIP_RAGE);
+      return it;
+    }
+    this.wreck(it, by);
+    return it;
+  }
+
+  /** Furniture gives way: it drops into a heap, and whatever was on top falls off. */
+  wreck(it, by) {
+    const L = this.level;
+    const top = it.h;
+    const colors = [...new Set(it.prims.filter((p) => !p.glow).map((p) => p.c))].slice(0, 5);
+    it.broken = true;
+    it.prims = wreckPrims(it);
+    it.sorted = null;
+    it.h = Math.max(0.08, ...it.prims.map((p) => primBounds(p).z1));
+    L.lightCache = null; // it no longer throws the same shadow
+    for (const pr of L.props) {
+      if (pr.fall || pr.z < 0.05 || pr.x < it.x0 || pr.x > it.x1 || pr.y < it.y0 || pr.y > it.y1) continue;
+      pr.fall = { from: pr.z, to: it.h, t: 0, by };
+    }
+    const x = (it.x0 + it.x1) / 2;
+    const y = (it.y0 + it.y1) / 2;
+    this.emit("wreck", { item: it, x, y, z: top, by, colors });
+    if (!this.score("wreck", x, y, top + 0.5)) this.addRage(CHIP_RAGE);
+    const p = this.person;
+    if (!p.bitten) this.say(p, by === "pet" ? ["Get OFF that!", "Bad! BAD!"] : ["My good table!", "Look what you made me do!", "That was an antique!"]);
+    p.stirred = 5;
+  }
+
+  /** Something knocked off wrecked furniture: it drops, and breakable things smash on landing. */
+  falling(pr, dt) {
+    const f = pr.fall;
+    f.t += dt;
+    pr.z = Math.max(f.to, f.from - 0.5 * 20 * f.t * f.t);
+    if (pr.z > f.to) return;
+    pr.fall = null;
+    if (!pr.done && PROPS[pr.kind].knock) this.useProp(pr, f.by === "pet" ? "pet" : "person");
+    else this.emit("prop", { sound: "thud", by: f.by, prop: pr, landed: true });
   }
 
   completeTask(task, at = this.player) {

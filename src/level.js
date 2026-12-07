@@ -63,7 +63,7 @@ export class Level {
     const f = FURNITURE[kind];
     const [w, d] = swap ? [f.d, f.w] : [f.w, f.d];
     return this.add({
-      kind, x0: x, y0: y, x1: x + w, y1: y + d, h: f.h, tall: !!f.tall, station: f.station, stove: f.stove, swap: !!swap, flip,
+      kind, x0: x, y0: y, x1: x + w, y1: y + d, h: f.h, tall: !!f.tall, hp: f.breaks ?? 0, station: f.station, stove: f.stove, swap: !!swap, flip,
       prims: f.make(rng, this.theme.pal).map((p) => placePrim(p, x, y, swap, flip && { w: f.w, d: f.d })),
     });
   }
@@ -490,8 +490,8 @@ function build(rng, person) {
   }
   if (level.tasks.length !== 3) return null;
 
-  // Clutter: five or six unlisted things to break. On top of furniture first, then the floor.
-  const wantClutter = rng.int(5, 6);
+  // Clutter: seven to nine unlisted things to break. On top of furniture first, then the floor.
+  const wantClutter = rng.int(7, 9);
   const slots = [];
   for (const it of level.items) {
     for (const [sx, sy] of TOPS[it.kind] ?? []) {
@@ -502,7 +502,7 @@ function build(rng, person) {
   const tops = rng.shuffle(theme.clutter.top);
   const floors = rng.shuffle(theme.clutter.floor);
   let count = 0;
-  for (const s of rng.shuffle(slots).slice(0, 4)) {
+  for (const s of rng.shuffle(slots).slice(0, 5)) {
     level.props.push({ kind: tops[count % tops.length], ...s, done: false, t: 0, clutter: true });
     count++;
   }

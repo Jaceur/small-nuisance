@@ -5,6 +5,7 @@ import { animalBounds, drawAnimal } from "./animal.js";
 import { skeleton } from "./body.js";
 import { PROPS, placePrim } from "./furniture.js";
 import { faceTinter, filterFor, lightShapes, sunShadow } from "./lighting.js";
+import { Debris, bitBounds, drawBit, drawBitShadow } from "./debris.js";
 
 const INK = "#3a3340";
 const CREAM = "#fff6e4";
@@ -22,6 +23,7 @@ export class Renderer {
     this.shake = 0;
     this.flash = 0;
     this.kick = 0; // a quick zoom when something big scores
+    this.debris = new Debris(); // gibs from broken things, for the room on screen
     this.calm = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
     this.resize();
   }
@@ -86,6 +88,11 @@ export class Renderer {
     this.shake = Math.max(0, this.shake - dt * 2.2);
     this.flash = Math.max(0, this.flash - dt * 2.5);
     this.kick = Math.max(0, this.kick - dt * 4);
+    if (this.debrisFor !== world) {
+      this.debris.clear();
+      this.debrisFor = world;
+    }
+    this.debris.update(L, dt);
     const c = this.cam;
 
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
@@ -109,14 +116,17 @@ export class Renderer {
     this.floorLight(world);
     this.cone(world);
     this.floorMarks(world);
+    this.floorBits(world);
     if (L.net && !L.net.torn) this.net(world, false);
     this.things(world);
+    this.dust();
     if (L.net && !L.net.torn) this.net(world, true);
     this.clouds(world);
     this.overlays(world);
 
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     if (world.wind > 0 && hud) this.windStreaks(world);
+    this.words();
     if (hud) this.labels(world);
     if (world.phase === "bite") this.dial(world);
     if (this.flash > 0) {
@@ -446,10 +456,13 @@ export class Renderer {
       it.sorted ??= sortIso(it.prims, primBounds);
       const faces = this.faces(world, it);
       list.push({ x0: it.x0, y0: it.y0, x1: it.x1, y1: it.y1, z0: 0, z1: it.h, draw: () => {
+          const shook = this.wobble(world, it);
           for (const p of it.sorted) {
             if (p.glow) drawPrim(ctx, p, this.glowColor(world, p));
             else drawPrim(ctx, p, p.c, faces);
           }
+          if (it.cracks && !it.broken) this.cracks(it);
+          if (shook) ctx.restore();
         },
       });
     }
@@ -488,8 +501,113 @@ export class Renderer {
         draw: () => drawMosquito(ctx, pl, world.time, { flower: true }),
       });
     }
+    for (const b of this.debris.sorted()) list.push({ ...bitBounds(b), draw: () => drawBit(ctx, b) });
     for (const o of sortIso(list)) o.draw();
     if (world.phase === "hurt" && world.cause !== "air") this.splat(world);
+  }
+
+  // --- Breaking things ------------------------------------------------------
+  /** Colours bits for the light where they start. */
+  bitTint(world, x, y) {
+    const rect = { x0: x - 0.1, x1: x + 0.1, y0: y - 0.1, y1: y + 0.1 };
+    const f = this.faces(world, rect);
+    return (c) => f("top", c, { ...rect, z0: 0, z1: 0 });
+  }
+  /** A prop smashes. `big` for an own goal: more of everything. */
+  shatter(world, prop, big = false) {
+    if (!PROPS[prop.kind].knock) return;
+    this.debris.shatter(prop, { big, tint: this.bitTint(world, prop.x, prop.y) });
+  }
+  /** A hard knock on furniture: splinters, a wobble and a new crack in the top. */
+  chip(world, e) {
+    const it = e.item;
+    this.debris.chip(it, e.x, e.y, e.z, this.bitTint(world, e.x, e.y));
+    if (e.last) return;
+    const cracks = (it.cracks ??= []);
+    let x = e.x;
+    let y = e.y;
+    const line = [[x, y]];
+    let a = Math.random() * Math.PI * 2;
+    for (let i = 0; i < 4; i++) {
+      a += (Math.random() - 0.5) * 1.4;
+      x = Math.max(it.x0 + 0.05, Math.min(it.x1 - 0.05, x + Math.cos(a) * 0.22));
+      y = Math.max(it.y0 + 0.05, Math.min(it.y1 - 0.05, y + Math.sin(a) * 0.22));
+      line.push([x, y]);
+    }
+    cracks.push(line);
+  }
+  /** Furniture gives way. */
+  wreck(world, e) {
+    this.debris.wreck(e.item, e.colors, e.z, this.bitTint(world, e.x, e.y));
+  }
+  /** Squash and stretch for a moment after a knock. Returns true if the context needs restoring. */
+  wobble(world, it) {
+    if (it.hitT == null || this.calm) return false;
+    const k = (world.time - it.hitT) / 0.45;
+    if (k < 0 || k >= 1) return false;
+    const a = Math.sin(k * 22) * (1 - k) * (it.broken ? 0.16 : 0.07);
+    const bx = px((it.x0 + it.x1) / 2, (it.y0 + it.y1) / 2);
+    const by = py((it.x0 + it.x1) / 2, (it.y0 + it.y1) / 2, 0);
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.translate(bx, by);
+    ctx.scale(1 + a, 1 - a);
+    ctx.translate(-bx, -by);
+    return true;
+  }
+  cracks(it) {
+    const ctx = this.ctx;
+    ctx.strokeStyle = "rgba(40,26,40,.6)";
+    ctx.lineWidth = 1.4;
+    ctx.lineJoin = "round";
+    for (const line of it.cracks) {
+      ctx.beginPath();
+      line.forEach(([x, y], i) => (i ? ctx.lineTo(px(x, y), py(x, y, it.h)) : ctx.moveTo(px(x, y), py(x, y, it.h))));
+      ctx.stroke();
+    }
+  }
+  /** Bits settled on the floor, and the shadows of bits in the air. */
+  floorBits(world) {
+    const ctx = this.ctx;
+    for (const s of this.debris.rest) if (s.z <= 0.02) drawBit(ctx, s);
+    for (const b of this.debris.flying) drawBitShadow(ctx, world.level, b);
+  }
+  dust() {
+    const ctx = this.ctx;
+    for (const f of this.debris.dust) {
+      const k = f.t / f.life;
+      const r = f.r * R * (1 + k * 1.6);
+      ctx.globalAlpha = 0.55 * (1 - k);
+      ctx.beginPath();
+      ctx.ellipse(px(f.x, f.y), py(f.x, f.y, f.z + k * 0.4), r, r * 0.7, 0, 0, Math.PI * 2);
+      ctx.fillStyle = "#efe4d2";
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+  /** Cartoon words over the wreckage: they pop in big, settle, rise and fade. */
+  words() {
+    const ctx = this.ctx;
+    for (const wd of this.debris.words) {
+      const [x, y] = this.toScreen(wd.x, wd.y, wd.z);
+      const k = wd.t / 1.1;
+      const pop = k < 0.12 ? 0.4 + (k / 0.12) * 0.9 : 1.3 - Math.min(0.3, (k - 0.12) * 1.5);
+      const size = Math.round(22 * wd.size * pop * Math.min(1.4, Math.max(0.8, this.cam.scale)));
+      ctx.save();
+      ctx.translate(x, y - k * 26);
+      ctx.rotate(wd.tilt);
+      ctx.globalAlpha = k > 0.7 ? 1 - (k - 0.7) / 0.3 : 1;
+      ctx.font = `900 ${size}px ${FONT}`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.lineJoin = "round";
+      ctx.lineWidth = Math.max(4, size * 0.22);
+      ctx.strokeStyle = INK;
+      ctx.strokeText(wd.text, 0, 0);
+      ctx.fillStyle = wd.color;
+      ctx.fillText(wd.text, 0, 0);
+      ctx.restore();
+    }
   }
 
   /** How to colour each face of something standing on `rect`, given the lights that reach it. */

@@ -13,6 +13,7 @@ import { CHAIN_TIME, GUST, TIERS, roomMax, tierFor } from "./chaos.js";
 import { generateLevel } from "./level.js";
 import { MAX_HP, Run } from "./run.js";
 import { World } from "./world.js";
+import { PROPS } from "./furniture.js";
 
 const $ = (id) => document.getElementById(id);
 const screen = $("screen");
@@ -405,7 +406,36 @@ const SOUNDS = new Set(["perch", "land", "bitten", "windup", "slam", "curious", 
 function handle(e) {
   const { run } = game;
   if (SOUNDS.has(e.type)) audio.play(e.type);
-  if (e.type === "prop") audio.play(e.sound);
+  if (e.type === "prop") {
+    audio.play(e.sound);
+    if (e.prop && !e.landed && PROPS[e.prop.kind].knock) {
+      // Every break is a little event: gibs, a word, a shake and a beat of hit-stop.
+      const own = e.by === "person";
+      renderer.shatter(game.world, e.prop, own);
+      audio.play("shatter");
+      renderer.shake = Math.max(renderer.shake, own ? 0.55 : 0.35);
+      hitStop = Math.max(hitStop, own ? 0.1 : 0.06);
+      const [x, y] = renderer.toScreen(e.prop.x, e.prop.y, e.prop.z + 0.3);
+      fx.ring(x, y, own ? "#ffce73" : "#fff6e4", own ? 130 : 80, own ? 12 : 8);
+      if (own) fx.flash(0.08, "255,206,115");
+    }
+  }
+  if (e.type === "chip") {
+    renderer.chip(game.world, e);
+    audio.play("chip");
+    renderer.shake = Math.max(renderer.shake, 0.4);
+  }
+  if (e.type === "wreck") {
+    renderer.wreck(game.world, e);
+    audio.play("crunch");
+    renderer.shake = Math.max(renderer.shake, 0.9);
+    renderer.kick = 1.4;
+    hitStop = Math.max(hitStop, 0.16);
+    fx.flash(0.14, "255,206,115");
+    const [x, y] = renderer.toScreen(e.x, e.y, e.z);
+    fx.ring(x, y, "#ffce73", 220, 16);
+    banner("Wrecked", e.by === "pet" ? "The pet did it" : "Their own fault");
+  }
   if (e.type === "dial") {
     audio.play(e.result);
   }

@@ -10,6 +10,7 @@ export const CHAOS = {
   pet: { label: "The pet knocked over", pts: 100, rage: 8 },
   own: { label: "They smashed their own things", pts: 200, rage: 14, cap: 3 },
   barge: { label: "Knocked over in a temper", pts: 100, rage: 8 },
+  wreck: { label: "Furniture wrecked", pts: 300, rage: 18, cap: 2 },
   nuisance: { label: "Nuisances", pts: 150, rage: 12 },
   flick: { label: "Switched it again", pts: 60, rage: 8, cap: 3 },
   list: { label: "Whole list", pts: 400, rage: 0 },
@@ -41,6 +42,9 @@ export const LOSE_TIME = 1.5;
  * same thing has been switched before, and more for every job already waiting on their list.
  */
 export const SWITCH_RAGE = { base: 4, again: 6, backlog: 5, getUp: 6 };
+
+/** Rage for each hard knock their furniture takes before it gives way. */
+export const CHIP_RAGE = 3;
 
 /** Seconds between one bit of chaos and the next that still count as a chain. */
 export const CHAIN_TIME = 5;
@@ -87,7 +91,9 @@ export function roomMax(level, def) {
   // otherwise by the pet or the person in a temper.
   const breakable = level.props.filter((p) => PROPS[p.kind].knock).length;
   const own = Math.min(CHAOS.own.cap, breakable);
+  const wrecks = Math.min(CHAOS.wreck.cap, level.items.filter((i) => i.hp > 0).length);
   const points =
+    wrecks * CHAOS.wreck.pts +
     own * CHAOS.own.pts +
     (breakable - own) * CHAOS.pet.pts +
     level.tasks.length * CHAOS.nuisance.pts +

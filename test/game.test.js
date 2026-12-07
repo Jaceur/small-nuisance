@@ -243,6 +243,9 @@ test("no room can beat its maximum, and doing everything reaches it", () => {
     // The best possible room: the person smashes listed things first, the pet gets the rest, you work the switches.
     const breakable = w.level.props.filter((x) => PROPS[x.kind].knock).sort((a, b) => a.clutter - b.clutter);
     for (const pr of breakable) w.useProp(pr, (w.tally.lines.own?.count ?? 0) < CHAOS.own.cap ? "person" : "pet");
+    for (const it of w.level.items.filter((i) => i.hp > 0).slice(0, CHAOS.wreck.cap)) {
+      while (it.hp > 0) w.hitFurniture((it.x0 + it.x1) / 2, (it.y0 + it.y1) / 2, "person");
+    }
     for (const pr of w.level.props.filter((x) => PROPS[x.kind].electric)) w.useProp(pr);
     for (const task of w.level.tasks) w.completeTask(task);
     for (let k = 0; k < 9; k++) {
@@ -704,5 +707,54 @@ test("pestering them on an errand never leaves them frozen", () => {
       }
       assert.ok(worst < 0.6, `${PEOPLE[level].id} seed ${s}: stood frozen for ${worst.toFixed(1)}s`);
     }
+  }
+});
+
+test("swats start slow and get quicker room by room", () => {
+  for (let i = 1; i < PEOPLE.length; i++) assert.ok(PEOPLE[i].windup < PEOPLE[i - 1].windup, PEOPLE[i].id);
+  assert.ok(PEOPLE[0].windup >= 0.9);
+});
+
+test("furniture takes knocks, then gives way, and what was on it falls and smashes", () => {
+  let tried = 0;
+  for (let s = 0; s < 30 && tried < 6; s++) {
+    const w = new World(runAt(`wreck-${s}`, s % PEOPLE.length));
+    const it = w.level.items.find((i) => i.hp > 1 && w.level.props.some((p) => p.z > 0.05 && PROPS[p.kind].knock && p.x > i.x0 && p.x < i.x1 && p.y > i.y0 && p.y < i.y1));
+    if (!it) continue;
+    tried++;
+    const on = w.level.props.filter((p) => p.z > 0.05 && p.x > it.x0 && p.x < it.x1 && p.y > it.y0 && p.y < it.y1);
+    const knocks = it.hp;
+    const h = it.h;
+    const x = (it.x0 + it.x1) / 2;
+    const y = (it.y0 + it.y1) / 2;
+    w.hitFurniture(x, y, "person");
+    assert.equal(it.broken, undefined, "one knock only chips it");
+    assert.ok(w.events.some((e) => e.type === "chip"));
+    for (let k = 1; k < knocks; k++) w.hitFurniture(x, y, "person");
+    assert.equal(it.broken, true);
+    assert.ok(it.h < h, "a wreck is lower");
+    assert.equal(w.tally.lines.wreck.count, 1);
+    assert.ok(on.every((p) => p.fall), "things on top fall");
+    for (let t = 0; t < 40; t++) w.update(0.02, { x: 0, y: 0 });
+    for (const p of on) {
+      assert.equal(p.fall, null);
+      if (PROPS[p.kind].knock) assert.equal(p.done, true, p.kind);
+    }
+    assert.equal(w.hitFurniture(x, y, "person")?.broken ? "again" : null, null, "a wreck takes no more knocks");
+  }
+  assert.ok(tried >= 3, "found furniture with things on it");
+});
+
+test("a pet landing on a table knocks it about", () => {
+  const w = new World(runAt("pet-table", 1));
+  const it = w.level.items.find((i) => i.hp > 0);
+  assert.ok(it);
+  const before = it.hp;
+  const a = w.animal ?? {};
+  Object.assign(a, { state: "leap", t: 1, from: { x: it.x0 - 1, y: it.y0 }, target: { x: (it.x0 + it.x1) / 2, y: (it.y0 + it.y1) / 2 }, x: it.x0, y: it.y0, z: 0 });
+  if (w.animal) {
+    w.player.safe = 9;
+    updateAnimal(w.animal, w, 0.02);
+    assert.equal(it.hp, before - 1);
   }
 });

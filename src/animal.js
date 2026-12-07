@@ -97,6 +97,7 @@ export function updateAnimal(a, w, dt) {
       for (const pr of w.level.props) {
         if (!pr.done && PROPS[pr.kind].knock && dist(pr.x, pr.y, a.x, a.y) < KNOCK) w.useProp(pr, "pet");
       }
+      w.hitFurniture(a.x, a.y, "pet"); // landing on a table is a hard knock
       const gap = dist(a.target.x, a.target.y, pl.x, pl.y);
       // Out of the room, or onto furniture: hop back down somewhere sensible.
       const tile = Math.floor(a.y) * w.level.w + Math.floor(a.x);

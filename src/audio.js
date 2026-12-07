@@ -152,6 +152,9 @@ export class Audio {
       case "twang": this.tone(140, 0.4, { vol: 0.2, to: 120 }); this.tone(283, 0.3, { vol: 0.1, to: 240 }); break;
       case "whine": this.tone(900, 0.5, { type: "sawtooth", vol: 0.04, to: 1150 }); break;
       case "clink": this.tone(1900, 0.2, { vol: 0.12 }); this.tone(2500, 0.15, { vol: 0.1, at: 0.05 }); this.noise(0.3, { vol: 0.08, at: 0.1 }); break;
+      case "shatter": for (let i = 0; i < 5; i++) this.tone(2200 + Math.random() * 2400, 0.12, { vol: 0.05, at: 0.04 + i * 0.045 + Math.random() * 0.03 }); break;
+      case "chip": this.tone(190, 0.12, { vol: 0.32, to: 90 }); this.noise(0.12, { vol: 0.22, freq: 1800, type: "bandpass" }); break;
+      case "crunch": this.noise(0.7, { vol: 0.5, freq: 700 }); this.tone(110, 0.5, { type: "sawtooth", vol: 0.16, to: 40 }); this.tone(80, 0.35, { vol: 0.4, to: 40, at: 0.12 }); this.noise(0.3, { vol: 0.25, freq: 3500, type: "highpass", at: 0.15 }); break;
       case "smash": this.noise(0.4, { vol: 0.3, freq: 4000, type: "highpass" }); this.tone(2100, 0.2, { vol: 0.1 }); break;
       case "thud": this.tone(130, 0.2, { vol: 0.35, to: 70 }); this.tone(110, 0.2, { vol: 0.25, to: 60, at: 0.16 }); break;
       case "click": this.noise(0.04, { vol: 0.35, freq: 3000 }); break;

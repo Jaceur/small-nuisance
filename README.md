@@ -47,7 +47,14 @@ practise sneaking, switching, hiding, setting the cat on things and biting on. N
   phone, the alarm clock) and settle on food. Everything breakable is broken by someone else:
   - **the pet**: when it lands a pounce, whatever is under it goes over. Lure it beside their things.
   - **the person**: a missed swat smashes what it lands on (best of all, up to three a room), and while
-    chasing you they barge things over.
+    chasing you they barge things over. Swats are slow to wind up in the first rooms (nearly a second
+    for the Napper), so it is easy to hover over their things and bait them. By the last room it is
+    under half a second.
+- **Furniture breaks too.** Tables, crates, barrels, stands and the like take a chip from every swat or
+  pounce that lands on them, wobble and crack, then give way after two or three knocks. Whatever was on
+  top falls off and smashes. Wrecking furniture is worth the most of all (up to two a room).
+- **Breaking things is loud.** Shards, splinters, soil, leaves, paper and splashes fly everywhere and stay
+  on the floor for the rest of the room, with a cartoon word, a shake and a beat of slow motion.
 - **Chaos** scores: things knocked over, nuisances, switching things again, outbursts, dodged swats and
   pounces, perfect bites, cheeky spots (neck, ear, belly), and chains of all of it.
 - **Rage** goes up with chaos and drains while you hide. The angrier they are now, the sharper, faster

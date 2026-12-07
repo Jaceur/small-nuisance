@@ -1,5 +1,6 @@
 // Furniture and props, described as simple 3D shapes ("prims").
 // Everything is built in local tiles (0,0 at the back corner), then moved into place.
+import { blend } from "./iso.js";
 
 export const B = (x0, y0, z0, x1, y1, z1, c, extra) => ({ t: "box", x0, y0, z0, x1, y1, z1, c, ...extra });
 export const C = (x, y, r, z0, z1, c, rt = r, extra) => ({ t: "cyl", x, y, r, rt, z0, z1, c, ...extra });
@@ -12,6 +13,7 @@ const BOOKS = ["#c8553d", "#2f7f7a", "#e0a458", "#5b5f97", "#8a9a5b", "#b0707a",
  * kind -> { w, d, h, make(rng, pal) }. `tall` things block flight and sight.
  * Placement rules: `wall` only stands against a back wall, `max` is the most per room,
  * `facesTv` is only placed in front of the TV, facing it.
+ * `breaks`: how many hard knocks (a swat or a pouncing pet) it takes to wreck it.
  */
 export const FURNITURE = {
   bookcase: {
@@ -115,7 +117,7 @@ export const FURNITURE = {
     ],
   },
   coffee: {
-    w: 2, d: 1, h: 0.5,
+    w: 2, d: 1, h: 0.5, breaks: 3,
     make: (rng, pal) => [
       ...[[0.12, 0.15], [1.78, 0.15], [0.12, 0.75], [1.78, 0.75]].map(([x, y]) => B(x, y, 0, x + 0.1, y + 0.1, 0.4, pal.woodDark)),
       B(0.05, 0.08, 0.4, 1.95, 0.92, 0.5, pal.wood),
@@ -124,7 +126,7 @@ export const FURNITURE = {
     ],
   },
   table: {
-    w: 2, d: 2, h: 0.8, max: 1,
+    w: 2, d: 2, h: 0.8, breaks: 3, max: 1,
     make: (rng, pal) => [
       C(1, 1, 0.45, 0, 0.08, pal.woodDark),
       C(1, 1, 0.1, 0.08, 0.7, pal.woodDark),
@@ -215,7 +217,7 @@ export const FURNITURE = {
     ],
   },
   planter: {
-    w: 2, d: 1, h: 0.7,
+    w: 2, d: 1, h: 0.7, breaks: 2,
     make: (rng, pal) => [
       B(0.08, 0.2, 0, 1.92, 0.8, 0.45, pal.wood),
       B(0.14, 0.26, 0.45, 1.86, 0.74, 0.48, "#6b4b36"),
@@ -231,11 +233,11 @@ export const FURNITURE = {
     make: (rng, pal) => [B(0.1, 0.32, 0.02, 1.9, 0.72, 0.42, pal.woodDark), B(1.9, 0.34, 0.04, 1.93, 0.7, 0.4, pal.woodLight)],
   },
   coolbox: {
-    w: 1, d: 1, h: 0.6,
+    w: 1, d: 1, h: 0.6, breaks: 2,
     make: (rng, pal) => [B(0.12, 0.22, 0, 0.88, 0.78, 0.46, pal.accent2), B(0.1, 0.2, 0.46, 0.9, 0.8, 0.6, pal.white)],
   },
   crate: {
-    w: 1, d: 1, h: 0.85,
+    w: 1, d: 1, h: 0.85, breaks: 2,
     make: (rng, pal) => [
       B(0.08, 0.08, 0, 0.92, 0.92, 0.85, pal.woodLight),
       B(0.08, 0.92, 0.08, 0.92, 0.95, 0.18, pal.wood),
@@ -265,7 +267,7 @@ export const FURNITURE = {
     },
   },
   barrel: {
-    w: 1, d: 1, h: 1.0,
+    w: 1, d: 1, h: 1.0, breaks: 2,
     make: (rng, pal) => [C(0.5, 0.5, 0.36, 0, 1.0, pal.accent), C(0.5, 0.5, 0.375, 0.28, 0.36, pal.metal), C(0.5, 0.5, 0.375, 0.64, 0.72, pal.metal)],
   },
   locker: {
@@ -297,7 +299,7 @@ export const FURNITURE = {
     ],
   },
   gymball: {
-    w: 1, d: 1, h: 0.85, max: 2,
+    w: 1, d: 1, h: 0.85, breaks: 1, max: 2,
     make: (rng, pal) => [S(0.5, 0.5, 0.42, 0.42, pal.accent2)],
   },
   tv: {
@@ -311,7 +313,7 @@ export const FURNITURE = {
   },
   // The stands that nuisance props sit on.
   stand: {
-    w: 1, d: 1, h: 0.62,
+    w: 1, d: 1, h: 0.62, breaks: 2,
     make: (rng, pal) => [C(0.5, 0.5, 0.22, 0, 0.06, pal.woodDark), C(0.5, 0.5, 0.07, 0.06, 0.55, pal.woodDark), C(0.5, 0.5, 0.36, 0.55, 0.62, pal.wood)],
   },
   stump: {
@@ -319,7 +321,7 @@ export const FURNITURE = {
     make: (rng, pal) => [C(0.5, 0.5, 0.34, 0, 0.5, pal.woodDark, 0.3), C(0.5, 0.5, 0.29, 0.5, 0.55, pal.woodLight)],
   },
   box: {
-    w: 1, d: 1, h: 0.62,
+    w: 1, d: 1, h: 0.62, breaks: 2,
     make: (rng, pal) => [B(0.2, 0.2, 0, 0.8, 0.8, 0.62, pal.woodLight), B(0.2, 0.45, 0.62, 0.8, 0.55, 0.625, pal.accent2)],
   },
 };
@@ -345,6 +347,36 @@ export function placePrim(p, dx, dy, swap, flip) {
     Object.assign(q, { x: x + dx, y: y + dy });
   }
   return q;
+}
+
+/**
+ * The same furniture, wrecked: every piece dropped to the floor, squashed, knocked a little out of
+ * place and scuffed. A ball (the gym ball) just goes flat. Built from placed prims, so in room space.
+ */
+export function wreckPrims(item) {
+  let n = 0;
+  const jig = (k) => Math.sin(item.x0 * 12.9898 + item.y0 * 78.233 + ++n * 37.719) * k;
+  const scuff = (c) => blend(c, "#3a2c2a", 0.2);
+  const keep = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const out = [];
+  for (const p of item.prims) {
+    if (p.glow) continue;
+    const c = scuff(p.c);
+    if (p.t === "ball") {
+      out.push({ t: "cyl", x: p.x, y: p.y, r: p.r * 1.15, rt: p.r * 0.95, z0: 0, z1: 0.07, c });
+    } else if (p.t === "cyl") {
+      const z0 = p.z0 * 0.22;
+      out.push({ ...p, x: keep(p.x + jig(0.12), item.x0 + p.r, item.x1 - p.r), y: keep(p.y + jig(0.12), item.y0 + p.r, item.y1 - p.r), z0, z1: z0 + Math.max(0.04, Math.min(0.22, (p.z1 - p.z0) * 0.35)), c });
+    } else {
+      const dx = jig(0.1);
+      const dy = jig(0.1);
+      const z0 = p.z0 * 0.22;
+      const x0 = keep(p.x0 + dx, item.x0, item.x1 - 0.02);
+      const y0 = keep(p.y0 + dy, item.y0, item.y1 - 0.02);
+      out.push({ ...p, t: "box", x0, y0, x1: keep(p.x1 + dx, x0 + 0.02, item.x1), y1: keep(p.y1 + dy, y0 + 0.02, item.y1), z0, z1: z0 + Math.max(0.03, Math.min(0.16, (p.z1 - p.z0) * 0.35)), c });
+    }
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------------------
