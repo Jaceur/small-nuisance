@@ -147,6 +147,7 @@ function drawHead(ctx, p, j, time) {
   };
 
   const hair = () => {
+    if (look.hairStyle === "none") return;
     if (look.hairStyle === "ring") {
       for (const [f, r] of [[-0.16, 0.12], [-0.16, -0.12], [-0.06, 0.2], [-0.06, -0.2], [-0.2, 0]]) {
         const q = at(f, r, -0.02);
@@ -164,6 +165,21 @@ function drawHead(ctx, p, j, time) {
 
   if (toCamera > -0.1) hair();
   ball(ctx, h.x, h.y, h.z, 0.25, skin);
+  if (look.decal) {
+    // Crash test target marks, on the side of the head facing us.
+    const side = at(-0.02, facing > 0 ? 0.24 : -0.24, 0.02);
+    const sx = px(side.x, side.y);
+    const sy = py(side.x, side.y, side.z);
+    const r = 0.085 * R;
+    for (let i = 0; i < 4; i++) {
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.arc(sx, sy, r, (i * Math.PI) / 2, ((i + 1) * Math.PI) / 2);
+      ctx.closePath();
+      ctx.fillStyle = i % 2 ? "#33333b" : "#fff6e4";
+      ctx.fill();
+    }
+  }
   if (toCamera <= -0.1) hair();
   for (const r of [-0.23, 0.23]) {
     const q = at(-0.02, r, -0.02);

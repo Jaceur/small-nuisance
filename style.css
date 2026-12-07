@@ -209,6 +209,22 @@ kbd { font: 700 13px/1 "Red Hat Text", system-ui, sans-serif; padding: 5px 8px; 
 .story .caption { position: absolute; left: 0; right: 0; bottom: 0; height: max(44px, 10%); margin: 0; padding: 0 20px; display: grid; place-items: center; text-align: center; color: #fff6e4; font-weight: 600; font-size: clamp(17px, 2.4vw, 24px); line-height: 1.2; text-wrap: balance; }
 .story .skip { left: 20px; right: auto; top: max(8px, 1.4vh); bottom: auto; margin: 0; }
 
+#coach { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); width: min(560px, calc(100vw - 32px)); padding: 12px 18px 14px; border-radius: 18px; background: var(--ink); color: var(--cream); text-align: center; box-shadow: 0 10px 30px rgba(38, 26, 52, 0.3); }
+#coach-step { display: block; font-size: 13px; font-weight: 700; color: #8fe0d0; }
+#coach p { margin: 4px 0 0; font-size: 17px; line-height: 1.4; }
+#coach kbd { background: var(--cream); }
+#coach-nudge:empty { display: none; }
+#coach-nudge { color: #ffce73; font-weight: 700; }
+#coach.next { animation: coachpop 0.4s cubic-bezier(0.2, 1.8, 0.4, 1); }
+@keyframes coachpop { 0% { transform: translateX(-50%) scale(1.08); background: var(--teal); } 100% { transform: translateX(-50%); } }
+.practice #timer, .practice #hp, .practice #count { display: none; }
+.practice #toast { top: 150px; }
+.course .hud-right, .course #rage, .course .score, .course #chain { display: none; }
+#rage-peak { position: absolute; top: 0; bottom: 0; width: 3px; margin-left: -1.5px; background: var(--ink); transition: left 0.25s; }
+#calm { margin: 6px 0 0; font-size: 14px; font-weight: 700; color: var(--teal); display: none; }
+#rage.hidden #calm { display: block; }
+#rage.hidden .bar i { background: var(--teal); }
+
 /* --- Touch ------------------------------------------------------------ */
 #stick { position: fixed; left: 0; top: 0; width: 55%; height: 100%; }
 #stick i { position: absolute; width: 110px; height: 110px; margin: -55px 0 0 -55px; border-radius: 50%; border: 3px solid rgba(255, 246, 228, 0.7); background: rgba(58, 51, 64, 0.16); display: none; }
@@ -280,6 +296,9 @@ body.biting #stick { width: 100%; }
   #tasks { font-size: 13px; }
   #corner { right: 12px; top: 10px; }
   #toast { top: 238px; max-width: 86vw; }
+  #coach { top: 62px; padding: 9px 14px 10px; }
+  .practice .hud-right { display: none; }
+  #coach p { font-size: 15px; }
   #timer { left: 12px; top: 192px; transform: none; font-size: 19px; padding: 4px 13px 4px 10px; }
   #timer.low { animation-name: beatm; }
   #timer.last { font-size: 24px; }

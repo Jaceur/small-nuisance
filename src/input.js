@@ -75,6 +75,10 @@ export class Input {
     addEventListener("pointerdown", (e) => {
       if (e.pointerType === "touch") this.setTouch(true);
     }, true);
+    // A mouse click on the room does what Space does.
+    document.getElementById("game").addEventListener("pointerdown", (e) => {
+      if (this.active && e.pointerType === "mouse" && e.button === 0) this.edge.act = true;
+    });
   }
   setTouch(on) {
     this.touch = on;

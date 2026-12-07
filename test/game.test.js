@@ -4,7 +4,12 @@ import { Rng, cleanSeed, randomSeed } from "../src/rng.js";
 import { Run, MAX_HP } from "../src/run.js";
 import { CHAOS, GRADES, GUST, Tally, gradeFor, roomMax, tierFor } from "../src/chaos.js";
 import { PEOPLE } from "../src/people.js";
-import { generateLevel, dist } from "../src/level.js";
+import { generateLevel, dist, coverFrom } from "../src/level.js";
+import { TUTOR, Tutorial } from "../src/tutorial.js";
+import { FURNITURE, PROPS } from "../src/furniture.js";
+import { updateAnimal } from "../src/animal.js";
+import { lightShapes, lightAt, tinter } from "../src/lighting.js";
+import { MISS_RAGE } from "../src/chaos.js";
 import { World } from "../src/world.js";
 import { Dial } from "../src/dial.js";
 import { skeleton } from "../src/body.js";
@@ -69,6 +74,32 @@ test("the dial: hit, perfect, early and late", () => {
   for (let i = 0; i < 400 && !d.result; i++) d.update(0.01);
   assert.equal(d.result, "fail", "never pressing is a miss");
 
+  d = make();
+  d.retry = true;
+  spinTo(d, 40);
+  assert.equal(d.press(), "miss");
+  d.update(0.5);
+  assert.equal(d.result, null, "with retry on, a miss goes round again");
+  assert.equal(d.phase, "ready");
+  assert.equal(d.misses, 1);
+
+});
+
+test("a missed bite stings and goes again; missing at full rage gets you swatted", () => {
+  const w = new World(runAt("itchy-pond-7", 0));
+  w.startBite(w.def.spots[0]);
+  const none = { mx: 0, my: 0 };
+  // Never press: each pass of the needle is a miss.
+  let misses = 0;
+  for (let i = 0; i < 60 * 40 && w.phase === "bite"; i++) {
+    const before = w.dial.misses;
+    w.update(1 / 60, none);
+    if (w.dial.misses > before) misses++;
+  }
+  assert.equal(w.phase, "hurt");
+  assert.equal(w.cause, "bite");
+  assert.equal(misses, Math.ceil(100 / MISS_RAGE) + 1, "four stings, then the fifth is one too many");
+  assert.equal(w.person.peakRage, 100);
 });
 
 test("failing a bite hurts and the room restarts exactly as it was", () => {
@@ -80,6 +111,7 @@ test("failing a bite hurts and the room restarts exactly as it was", () => {
   const none = { mx: 0, my: 0 };
   first.update(1 / 60, { ...none, act: true });
   assert.equal(first.phase, "bite");
+  first.person.rage = 100;
   for (let i = 0; i < 400 && first.phase === "bite"; i++) first.update(1 / 60, none);
   assert.equal(first.phase, "hurt");
   assert.equal(first.cause, "bite");
@@ -101,25 +133,31 @@ test("chaos scores, caps and multiplies with rage", () => {
   assert.equal(tierFor(65).name, "Fuming");
 });
 
-test("knocking things over scores, enrages and wakes people", () => {
+test("a mosquito can't push things over, but a pouncing pet can", () => {
   const w = new World(runAt("itchy-pond-7", 0));
-  const pr = w.level.props.find((p) => p.clutter);
+  const pr = w.level.props.find((p) => p.clutter && w.level.props.every((q) => q === p || dist(p.x, p.y, q.x, q.y) > 2.2));
   w.time = 2;
-  Object.assign(w.player, { x: pr.x, y: pr.y });
-  assert.equal(w.propInReach(), pr);
+  Object.assign(w.player, { x: pr.x, y: pr.y, safe: 99 });
+  assert.equal(w.propInReach(), null, "nothing to press");
+  assert.equal(w.prompt().kind, "hint", "it says to bring the pet");
   w.act();
+  assert.equal(pr.done, false);
+  // The cat leaps at the mosquito and lands on the mug.
+  const a = w.animal;
+  Object.assign(a, { state: "leap", t: 0.27, from: { x: a.x, y: a.y }, target: { x: pr.x, y: pr.y } });
+  w.dt = 1 / 60;
+  updateAnimal(a, w, 0.02);
   assert.equal(pr.done, true);
-  assert.equal(w.tally.points, CHAOS.breakage.pts);
-  assert.equal(w.person.rage, CHAOS.breakage.rage);
+  assert.equal(pr.by, "pet");
+  assert.equal(w.tally.lines.pet.count, 1);
+  assert.ok(w.person.rage >= CHAOS.pet.rage, "it annoys them");
   w.update(1 / 60, { mx: 0, my: 0 });
-  assert.equal(w.person.nap, false);
-  w.act();
-  assert.equal(w.tally.points, CHAOS.breakage.pts, "only once");
+  assert.equal(w.person.nap, false, "the crash wakes them");
 });
 
 test("a missed swat breaks what it lands on, and that is their fault", () => {
   const w = new World(runAt("itchy-pond-7", 0));
-  const pr = w.level.props.find((p) => p.clutter);
+  const pr = w.level.props.find((p) => p.clutter && w.level.props.every((q) => q === p || dist(p.x, p.y, q.x, q.y) > 2.2));
   w.time = 3;
   Object.assign(w.person, { x: pr.x - 1, y: pr.y, bitten: true, rest: false, delay: 0 });
   w.phase = "escape";
@@ -131,7 +169,7 @@ test("a missed swat breaks what it lands on, and that is their fault", () => {
   }
   assert.equal(pr.done, true);
   assert.equal(w.tally.lines.own.count, 1);
-  assert.equal(w.tally.lines.breakage, undefined);
+  assert.equal(w.tally.lines.pet, undefined);
 });
 
 test("a room's score is only kept when you leave, and a finished list heals", () => {
@@ -190,11 +228,11 @@ test("the gust never takes a room below zero, and the clock waits while biting",
 
 test("chaos close together chains, up to a cap", () => {
   const w = new World(runAt("chain", 0));
-  w.score("breakage", 1, 1);
-  assert.equal(w.tally.points, CHAOS.breakage.pts);
-  w.score("breakage", 1, 1);
-  assert.equal(w.tally.points, 2 * CHAOS.breakage.pts + CHAOS.chain.pts);
-  for (let i = 0; i < 60; i++) w.score("breakage", 1, 1);
+  w.score("pet", 1, 1);
+  assert.equal(w.tally.points, CHAOS.pet.pts);
+  w.score("pet", 1, 1);
+  assert.equal(w.tally.points, 2 * CHAOS.pet.pts + CHAOS.chain.pts);
+  for (let i = 0; i < 60; i++) w.score("pet", 1, 1);
   assert.equal(w.tally.lines.chain.count, CHAOS.chain.cap);
 });
 
@@ -202,14 +240,15 @@ test("no room can beat its maximum, and doing everything reaches it", () => {
   PEOPLE.forEach((p, i) => {
     const w = new World(runAt("max", i));
     assert.equal(w.max, roomMax(w.level, p));
-    // The best possible room: they smash listed things first, then you break the rest.
-    const listed = w.level.props.filter((x) => !x.clutter);
-    const clutter = w.level.props.filter((x) => x.clutter);
-    for (const pr of [...listed, ...clutter]) w.useProp(pr, (w.tally.lines.own?.count ?? 0) < CHAOS.own.cap);
+    // The best possible room: the person smashes listed things first, the pet gets the rest, you work the switches.
+    const breakable = w.level.props.filter((x) => PROPS[x.kind].knock).sort((a, b) => a.clutter - b.clutter);
+    for (const pr of breakable) w.useProp(pr, (w.tally.lines.own?.count ?? 0) < CHAOS.own.cap ? "person" : "pet");
+    for (const pr of w.level.props.filter((x) => PROPS[x.kind].electric)) w.useProp(pr);
     for (const task of w.level.tasks) w.completeTask(task);
     for (let k = 0; k < 9; k++) {
       w.score("outburst", 1, 1);
       w.score("dodge", 1, 1);
+      w.score("flick", 1, 1);
     }
     for (let k = 0; k < p.hits; k++) w.score("perfect", 1, 1);
     if (p.spots.some((s) => s.cheeky)) w.score("cheek", 1, 1);
@@ -288,4 +327,382 @@ test("the story plays through once, in order, and can be skipped", () => {
   c.finish();
   c.finish();
   assert.equal(done, 2, "skipping finishes once");
+});
+
+test("every room has places to hide from the person", () => {
+  for (let s = 0; s < 60; s++) {
+    PEOPLE.forEach((p, i) => {
+      const l = generateLevel(`hide-${s}`, i, p);
+      assert.ok(coverFrom(l, l.spawn).items.size >= 2, `${p.id} seed ${s}: two pieces of cover`);
+      for (const wp of l.waypoints) assert.ok(coverFrom(l, wp).items.size >= 1, `${p.id} seed ${s}: cover from every stop`);
+      // And you can actually get to them.
+      const spots = coverFrom(l, l.spawn).spots;
+      assert.ok(spots.some((c) => l.path(l.entry.x, l.entry.y, c.x, c.y, l.walls)), `${p.id} seed ${s}: reachable`);
+    });
+  }
+});
+
+test("hiding drains rage, but the room keeps its angriest multiplier", () => {
+  const w = new World(runAt("hide-1", 0));
+  w.time = 3;
+  w.addRage(70);
+  const spot = coverFrom(w.level, w.person).spots[0];
+  Object.assign(w.player, { x: spot.x, y: spot.y, vx: 0, vy: 0 });
+  w.score("pet", 1, 1);
+  const before = w.tally.total(w.person.peakRage);
+  for (let i = 0; i < 60 * 10; i++) w.update(1 / 60, { mx: 0, my: 0 });
+  assert.ok(w.person.rage < 20, `rage drained to ${w.person.rage.toFixed(0)}`);
+  assert.equal(w.person.peakRage, 70 + CHAOS.pet.rage);
+  assert.equal(w.result().total, before);
+  // In plain sight it does not drain.
+  const v = new World(runAt("hide-1", 0));
+  v.time = 3;
+  v.addRage(70);
+  Object.assign(v.player, { x: v.person.x + 1, y: v.person.y + 1 });
+  for (let i = 0; i < 60; i++) v.update(1 / 60, { mx: 0, my: 0 });
+  assert.ok(v.person.rage >= 70);
+});
+
+test("the tutorial: a flight course, then a dummy, start to finish", () => {
+  const none = { mx: 0, my: 0 };
+  const tut = new Tutorial(false);
+  const room = () => {
+    const run = Object.assign(new Run("tutorial"), { def: tut.def, practice: true });
+    const w = new World(run);
+    tut.attach(w);
+    tut.entered(w);
+    tut.needsRoom = false;
+    return w;
+  };
+  let w = room();
+  assert.ok(w.level.course, "the first room is the flight course");
+  assert.equal(w.level.course.length, 8);
+  const step = (input = none, n = 1) => {
+    for (let i = 0; i < n; i++) {
+      w.update(1 / 60, input);
+      tut.update(w, 1 / 60);
+    }
+  };
+  // Fly the course for real: steer at each ring with the keys a player would press.
+  for (let k = 0; k < 60 * 60 && tut.room === "course"; k++) {
+    const r = w.level.course[tut.step.rings[0] + tut.ring];
+    const dx = r.x - w.player.x;
+    const dy = r.y - w.player.y;
+    const mx = (dx - dy) * Math.SQRT1_2;
+    const my = (dx + dy) * Math.SQRT1_2;
+    const d = Math.hypot(mx, my) || 1;
+    step({ mx: mx / d, my: my / d });
+    if (tut.needsRoom) break;
+  }
+  assert.ok(tut.needsRoom, "the course is finished by flying");
+  assert.ok(w.level.course.slice(0, 4).every((r, i) => (i % 2 ? r.mx === 0 : r.my === 0)), "straight moves first");
+  assert.ok(w.level.course.slice(4).every((r) => r.mx !== 0 && r.my !== 0), "then diagonals");
+  w = room();
+  assert.equal(w.level.themeId, "lab");
+  const go = (p) => Object.assign(w.player, { x: p.x, y: p.y, vx: 0, vy: 0, pace: 0 });
+  go(tut.near);
+  step();
+  step(none, 60);
+  assert.equal(tut.index, 4, "crept in quietly, then settled");
+  go(tut.toggle);
+  step({ ...none, act: true });
+  assert.ok(tut.toggle.done || tut.index > 4, "switched it");
+  assert.ok(w.person.rage >= 60, "they got cross");
+  // Keep out of the dummy's sight while it walks about putting the switch back.
+  for (let i = 0; i < 60 * 25 && tut.index === 5; i++) {
+    if (w.level.sees(w.person.x, w.person.y, w.player.x, w.player.y)) {
+      const spot = coverFrom(w.level, w.person).spots[0];
+      if (spot) go(spot);
+    }
+    step();
+  }
+  assert.equal(tut.index, 6, "hid until calm");
+  // Wake the cat, then hover over the mug until it pounces on it.
+  go(w.animal);
+  step({ ...none, act: true });
+  assert.notEqual(w.animal.state, "asleep");
+  for (let i = 0; i < 60 * 30 && tut.index === 6; i++) {
+    if (w.animal.state !== "crouch" && w.animal.state !== "leap") go({ x: tut.prop.x, y: tut.prop.y });
+    step();
+  }
+  assert.equal(tut.index, 7, "the cat knocked the mug over");
+  assert.equal(tut.prop.by, "pet");
+  w.time = 99;
+  w.hurt("swat");
+  assert.equal(w.phase, "play", "no harm done in practice");
+  go(skeleton(w.person)[TUTOR.spots[0].joint]);
+  step({ ...none, act: true });
+  assert.equal(w.phase, "bite");
+  for (let i = 0; i < 60 * 30 && w.phase === "bite"; i++) {
+    const d = w.dial;
+    step({ ...none, act: d.phase === "spin" && d.angle > d.start + d.zone / 2 });
+  }
+  go(w.level.exit);
+  step(none, 2);
+  assert.ok(tut.finished);
+  assert.equal(w.timeLeft, Infinity);
+});
+
+test("flying fast near someone bothers them; creeping does not", () => {
+  const near = (slow) => {
+    const w = new World(runAt("buzz", 1));
+    w.time = 3;
+    const p = w.person;
+    for (let i = 0; i < 150; i++) {
+      // Circle them at close range.
+      const a = i / 10;
+      Object.assign(w.player, { x: p.x + Math.cos(a) * 1.8, y: p.y + Math.sin(a) * 1.8 });
+      w.update(1 / 60, { mx: Math.cos(a), my: Math.sin(a), slow });
+    }
+    return w.person.susp;
+  };
+  const loud = near(false);
+  const quiet = near(true);
+  assert.ok(loud > 50, `loud: ${loud.toFixed(0)}`);
+  assert.ok(quiet < loud / 3, `quiet: ${quiet.toFixed(0)}`);
+});
+
+test("at full rage they get up and chase; out of sight, they give up and sit back down", () => {
+  const w = new World(runAt("rampage", 0));
+  w.time = 3;
+  const p = w.person;
+  const home = { x: p.x, y: p.y };
+  Object.assign(w.player, { x: p.x + 2, y: p.y + 2, safe: 99 });
+  w.addRage(100);
+  w.update(1 / 60, { mx: 0, my: 0 });
+  assert.ok(p.rampage, "they are up");
+  for (let i = 0; i < 60 * 2; i++) w.update(1 / 60, { mx: 0, my: 0 });
+  assert.equal(p.rest, false, "standing");
+  assert.ok(dist(p.x, p.y, home.x, home.y) > 0.5, "and coming for you");
+  // Duck behind cover and stay there.
+  const spot = coverFrom(w.level, p).spots.sort((a, b) => dist(b.x, b.y, p.x, p.y) - dist(a.x, a.y, p.x, p.y))[0];
+  w.player.safe = 99;
+  for (let i = 0; i < 60 * 12 && (p.rampage || p.returning); i++) {
+    Object.assign(w.player, { x: spot.x, y: spot.y, vx: 0, vy: 0 });
+    if (w.level.sees(p.x, p.y, spot.x, spot.y)) {
+      // They walked round the cover: hop to the far side of them.
+      const far = coverFrom(w.level, p).spots[0];
+      if (far) Object.assign(spot, far);
+    }
+    w.update(1 / 60, { mx: 0, my: 0 });
+  }
+  assert.equal(p.rampage, false, "lost you");
+  assert.equal(p.rage, 0, "calmed right down");
+  assert.equal(p.peakRage, 100, "but the room keeps the fury");
+  assert.equal(p.returning, false);
+  assert.equal(p.rest, true, "back in the chair");
+  assert.ok(dist(p.x, p.y, home.x, home.y) < 0.01);
+});
+
+test("furniture follows the house rules", () => {
+  for (let s = 0; s < 60; s++) {
+    PEOPLE.forEach((p, i) => {
+      const l = generateLevel(`rules-${s}`, i, p);
+      const tvs = l.items.filter((it) => it.kind === "tv");
+      assert.ok(tvs.length <= 1, "one TV at most");
+      if (l.theme.tv) assert.equal(tvs.length, 1, "the sitting room has one");
+      if (l.theme.tv) assert.equal(l.items.filter((it) => it.kind === "sofa").length, 1, "and a sofa facing it");
+      for (const it of l.items) {
+        const f = FURNITURE[it.kind];
+        if (!f) continue;
+        if (f.wall) assert.ok(it.x0 === 0 || it.y0 === 0, `${it.kind} stands against a wall`);
+        if (f.max) assert.ok(l.items.filter((x) => x.kind === it.kind).length <= f.max, `${it.kind}: at most ${f.max}`);
+        if (it.kind === "sofa") {
+          const tv = it.faces;
+          assert.ok(tv, "a sofa only comes with a TV");
+          // It sits in front of the TV, facing back towards it.
+          const ahead = tv.wall === "n" ? it.y0 >= tv.y1 && it.x0 < tv.x1 && it.x1 > tv.x0 : it.x0 >= tv.x1 && it.y0 < tv.y1 && it.y1 > tv.y0;
+          assert.ok(ahead && it.flip && it.swap === (tv.wall === "w"));
+        }
+      }
+      for (const pr of l.props) {
+        if (["pot", "lamp"].includes(pr.kind)) assert.ok(l.beside(Math.floor(pr.x), Math.floor(pr.y)), `${pr.kind} by a wall or furniture`);
+      }
+    });
+  }
+});
+
+test("every room has a switch to flick, and they get up to switch it back", () => {
+  for (let s = 0; s < 40; s++) {
+    PEOPLE.forEach((p, i) => {
+      const l = generateLevel(`switch-${s}`, i, p);
+      assert.equal(l.tasks.filter((t) => t.prop && PROPS[t.prop.kind].toggle).length, 1, `${p.id}: one switch on the list`);
+      for (const tv of l.items.filter((it) => it.kind === "tv")) assert.ok(l.props.some((pr) => pr.tv === tv), "every TV can be switched");
+      if (!l.theme.outdoor) assert.ok(l.props.some((pr) => pr.kind === "lamp"), `${p.id}: a lamp to see by`);
+      assert.equal(l.light, l.theme.outdoor ? "sunset" : "night");
+      assert.equal(l.tasks.length, 3);
+      assert.ok(!l.props.some((pr) => pr.kind === "bin"), "no bins");
+      if (l.theme.animal) assert.ok(l.animal && l.tasks.some((t) => t.type === "wake"), `${p.id}: an animal to wake`);
+    });
+  }
+  const w = new World(runAt("switch-1", 0));
+  w.time = 3;
+  const sw = w.level.tasks.find((t) => t.prop && PROPS[t.prop.kind].toggle).prop;
+  Object.assign(w.player, { x: sw.x, y: sw.y, vx: 0, vy: 0 });
+  w.act();
+  assert.ok(sw.done, "switched");
+  assert.equal(w.tally.lines.nuisance.count, 1);
+  const home = { x: w.person.x, y: w.person.y };
+  // Get well out of the way and wait.
+  Object.assign(w.player, { x: w.level.entry.x, y: w.level.entry.y });
+  let stood = false;
+  for (let i = 0; i < 60 * 25 && sw.done; i++) {
+    w.update(1 / 60, { mx: 0, my: 0 });
+    if (!w.person.rest) stood = true;
+  }
+  assert.ok(stood, "they got up");
+  assert.equal(sw.done, false, "and switched it back");
+  for (let i = 0; i < 60 * 15 && !w.person.rest; i++) w.update(1 / 60, { mx: 0, my: 0 });
+  assert.ok(w.person.rest && dist(w.person.x, w.person.y, home.x, home.y) < 0.01, "then sat back down");
+  // Switching it again scores, but less.
+  Object.assign(w.player, { x: sw.x, y: sw.y });
+  w.act();
+  assert.equal(w.tally.lines.flick.count, 1);
+});
+
+test("the animal sleeps until woken, then hunts; later rooms pounce sooner", () => {
+  const w = new World(runAt("pet-2", 0));
+  const a = w.animal;
+  assert.equal(a.state, "asleep");
+  w.time = 3;
+  Object.assign(w.player, { x: a.x + 0.5, y: a.y, vx: 0, vy: 0, safe: 0 });
+  w.act();
+  assert.notEqual(a.state, "asleep");
+  assert.ok(w.level.tasks.find((t) => t.type === "wake").done);
+  // Hover in front of it and let it come.
+  let crouched = false;
+  for (let i = 0; i < 60 * 8 && w.phase === "play"; i++) {
+    // Hang about in front of it, then freeze once it crouches.
+    if (!crouched) Object.assign(w.player, { x: a.x + 0.8, y: a.y + 0.2, vx: 0, vy: 0 });
+    w.update(1 / 60, { mx: 0, my: 0 });
+    if (a.state === "crouch") crouched = true;
+  }
+  assert.ok(crouched, "it lined up a pounce");
+  assert.equal(w.phase, "hurt");
+  assert.equal(w.cause, "pounce");
+  const old = new World(runAt("pet-2", 0)).animal;
+  const young = new World(runAt("pet-2", 7)).animal;
+  assert.equal(old.age, "old");
+  assert.equal(young.speed, old.speed, "every pet is quick");
+  assert.ok(old.windup > young.windup * 3, "but early ones take far longer to pounce");
+});
+
+test("every TV can be switched on, wherever it is", () => {
+  let checked = 0;
+  for (let s = 0; s < 30; s++) {
+    const w = new World(runAt(`tv-${s}`, 0));
+    const pr = w.level.props.find((p) => p.kind === "tv");
+    assert.ok(pr, "the sitting room's TV has a switch");
+    w.time = 3;
+    Object.assign(w.player, { x: pr.x, y: pr.y });
+    assert.equal(w.propInReach(), pr);
+    w.act();
+    assert.ok(pr.done, `seed ${s}: the TV came on`);
+    assert.ok(w.level.effects.loud);
+    checked++;
+  }
+  assert.equal(checked, 30);
+});
+
+test("light is traced from lamps, and furniture throws shadows", () => {
+  let shadowed = 0;
+  for (let s = 0; s < 20; s++) {
+    const w = new World(runAt(`light-${s}`, 0));
+    const lamp = w.level.props.find((p) => p.kind === "lamp");
+    const shapes = lightShapes(w);
+    assert.ok(lightAt(shapes, lamp.x + 0.6, lamp.y + 0.6) || lightAt(shapes, lamp.x - 0.6, lamp.y - 0.6), "lit beside the lamp");
+    assert.equal(lightAt(shapes, lamp.x + 9, lamp.y + 9), null, "dark far away");
+    // Somewhere within reach of the lamp but behind something solid stays dark.
+    for (const it of w.level.items.filter((i) => i.h >= 0.35 && i.prims.length)) {
+      const cx = (it.x0 + it.x1) / 2;
+      const cy = (it.y0 + it.y1) / 2;
+      const d = Math.hypot(cx - lamp.x, cy - lamp.y);
+      if (d < 0.8 || d > 1.8) continue;
+      const bx = cx + ((cx - lamp.x) / d) * 1.1;
+      const by = cy + ((cy - lamp.y) / d) * 1.1;
+      if (bx < 0 || by < 0 || bx > w.level.w || by > w.level.h) continue;
+      if (!lightAt(shapes, bx, by)) shadowed++;
+    }
+    // Lit and unlit things are coloured differently.
+    assert.notEqual(tinter("night", shapes, lamp.x + 0.3, lamp.y)("#808080"), tinter("night", shapes, lamp.x + 9, lamp.y + 9)("#808080"));
+  }
+  assert.ok(shadowed > 0, "something cast a shadow");
+});
+
+const switchesIn = (w) => w.level.props.filter((pr) => PROPS[pr.kind].toggle);
+
+test("switched things go on a list and are put right in order", () => {
+  // A sitting room has at least a TV and a lamp.
+  const w = new World(runAt("chores-1", 0));
+  w.time = 3;
+  const [first, second] = switchesIn(w);
+  for (const pr of [first, second]) {
+    Object.assign(w.player, { x: pr.x, y: pr.y });
+    w.act();
+  }
+  assert.deepEqual(w.person.chores, [first, second]);
+  Object.assign(w.player, { x: w.level.entry.x, y: w.level.entry.y });
+  let order = [];
+  for (let i = 0; i < 60 * 40 && w.person.chores.length + (w.person.returning ? 1 : 0); i++) {
+    const before = [first.done, second.done];
+    w.update(1 / 60, { mx: 0, my: 0 });
+    if (before[0] && !first.done) order.push("first");
+    if (before[1] && !second.done) order.push("second");
+  }
+  assert.deepEqual(order, ["first", "second"]);
+});
+
+test("each switch winds them up more than the last", () => {
+  const w = new World(runAt("chores-2", 0));
+  w.time = 3;
+  const [sw] = switchesIn(w);
+  const gains = [];
+  for (let n = 0; n < 3; n++) {
+    const before = w.person.rage;
+    Object.assign(w.player, { x: sw.x, y: sw.y });
+    w.act();
+    gains.push(w.person.rage - before);
+    // Let them put it back before the next go.
+    Object.assign(w.player, { x: w.level.entry.x, y: w.level.entry.y });
+    for (let i = 0; i < 60 * 30 && sw.done; i++) w.update(1 / 60, { mx: 0, my: 0 });
+  }
+  assert.ok(gains[1] > gains[0] && gains[2] > gains[1], `gains ${gains.join(", ")}`);
+});
+
+test("they get up and sit down from the front of the seat", () => {
+  for (let s = 0; s < 10; s++) {
+    const w = new World(runAt(`front-${s}`, 0));
+    const h = w.person.home;
+    const spot = w.frontOf(h);
+    const ahead = (spot.x - h.x) * Math.cos(h.angle) + (spot.y - h.y) * Math.sin(h.angle);
+    assert.ok(ahead > 0.4, `seed ${s}: in front of the chair (${ahead.toFixed(2)})`);
+  }
+});
+
+test("pestering them on an errand never leaves them frozen", () => {
+  for (const level of [0, 2, 4, 7]) {
+    for (let s = 0; s < 5; s++) {
+      const w = new World(runAt(`errand-${s}`, level));
+      w.time = 3;
+      w.hurt = () => {};
+      const sw = switchesIn(w)[0];
+      Object.assign(w.player, { x: sw.x, y: sw.y });
+      w.act();
+      let still = 0;
+      let worst = 0;
+      let last = { x: w.person.x, y: w.person.y };
+      for (let i = 0; i < 60 * 30; i++) {
+        const p = w.person;
+        const a = i / 120;
+        Object.assign(w.player, { x: Math.max(0.5, Math.min(w.level.w - 0.5, p.x + Math.cos(a) * 2.5)), y: Math.max(0.5, Math.min(w.level.h - 0.5, p.y + Math.sin(a) * 2.5)), vx: 0, vy: 0 });
+        w.update(1 / 60, { mx: Math.cos(a) * 0.3, my: Math.sin(a) * 0.3, slow: true });
+        const moved = dist(p.x, p.y, last.x, last.y) > 0.002;
+        last = { x: p.x, y: p.y };
+        const pausing = p.fixing && (p.fixing.wait > 0 || (p.fixing.t ?? 0) > 0);
+        if ((p.fixing || p.returning) && !moved && !pausing && !p.rise && !p.sitting && p.swat.phase === "idle") worst = Math.max(worst, (still += 1 / 60));
+        else still = 0;
+      }
+      assert.ok(worst < 0.6, `${PEOPLE[level].id} seed ${s}: stood frozen for ${worst.toFixed(1)}s`);
+    }
+  }
 });

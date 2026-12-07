@@ -1,6 +1,7 @@
 // Ties it together: screens, HUD and the frame loop.
 import { Audio } from "./audio.js";
 import { Cutscene } from "./cutscene.js";
+import { Tutorial } from "./tutorial.js";
 import { Input } from "./input.js";
 import { PEOPLE } from "./people.js";
 import { Renderer } from "./render.js";
@@ -74,11 +75,11 @@ function title(seed = cleanSeed(new URLSearchParams(location.search).get("seed")
   show(`
     <form class="card title-card" id="start">
       <h1>Small Nuisance</h1>
-      <p class="lead">You are a mosquito. Eight people are having a perfectly nice time. Break things, enrage them, bite them, get out.</p>
-      ${input.touch ? `<p>Drag on the left to fly. A small drag is slow and quiet. Let go to settle. The button lands, bites and interferes.</p>` : `<dl class="keys">
+      <p class="lead">You are a mosquito. Eight people are having a perfectly nice time. Flick their switches, set the pet on their things, enrage them, bite them, get out.</p>
+      ${input.touch ? `<p>Drag on the left to fly. A small drag is slow and quiet. Let go to settle. The button lands, bites, flicks switches and wakes pets.</p>` : `<dl class="keys">
         <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Fly, or use the arrow keys. Stop to settle.</dd>
         <dt><kbd>Shift</kbd></dt><dd>Fly slowly and quietly</dd>
-        <dt><kbd>Space</kbd></dt><dd>Land, bite, interfere</dd>
+        <dt><kbd>Space</kbd></dt><dd>Land, bite, flick switches, wake pets</dd>
       </dl>`}
       <div class="seed">
         <label for="seed">Seed</label>
@@ -86,6 +87,7 @@ function title(seed = cleanSeed(new URLSearchParams(location.search).get("seed")
         <button class="btn alt" type="button" id="shuffle">Shuffle</button>
       </div>
       <div class="row"><button class="btn" type="submit">Start flying</button>
+        <button class="btn alt" type="button" id="learn">How to play</button>
         <button class="btn alt" type="button" id="story">${store.get("story", false) ? "Watch the story again" : "Watch the story"}</button>
         ${best ? `<span class="muted">Best score: ${num(best)}</span>` : ""}
       </div>
@@ -98,6 +100,10 @@ function title(seed = cleanSeed(new URLSearchParams(location.search).get("seed")
     if (store.get("story", false)) begin(chosen);
     else story(() => begin(chosen));
   });
+  $("learn").addEventListener("click", () => {
+    audio.start();
+    tutorial();
+  });
   $("story").addEventListener("click", () => {
     audio.start();
     const chosen = cleanSeed($("seed").value) || seed;
@@ -105,6 +111,46 @@ function title(seed = cleanSeed(new URLSearchParams(location.search).get("seed")
   });
   $("shuffle").addEventListener("click", () => title(randomSeed()));
   if (!input.touch) screen.querySelector(".btn[type=submit]").focus({ preventScroll: true });
+}
+
+/** The practice room. Optional, always available from the menu. */
+function tutorial() {
+  game.tutorial = new Tutorial(input.touch);
+  tutorialRoom();
+  audio.setTune("tutorial");
+  play();
+}
+
+/** Builds whichever room the tutorial's current step happens in. */
+function tutorialRoom() {
+  const tut = game.tutorial;
+  const run = new Run("tutorial");
+  run.def = tut.def;
+  run.practice = true;
+  game.run = run;
+  loadWorld();
+  tut.attach(game.world);
+  tut.entered(game.world);
+  tut.needsRoom = false;
+}
+
+function tutorialDone() {
+  game.mode = "practised";
+  game.tutorial = null;
+  store.set("tutorial", true);
+  audio.play("escaped");
+  const go = () => (store.get("story", false) ? begin(randomSeed()) : story(() => begin(randomSeed())));
+  show(`
+    <div class="card">
+      <p class="place">Practice over</p>
+      <h2>You're ready</h2>
+      <p class="lead">Sneak, break things, hide when they get cross, bite, leave before the wind.</p>
+      <p class="muted">In a real room the clock runs, misses can get you swatted when they're furious, and you have three health for eight people.</p>
+      <div class="row"><button class="btn" id="go">Start a run</button><button class="btn alt" id="menu">Back to the menu</button></div>
+    </div>`, { veil: true });
+  $("go").addEventListener("click", go);
+  $("menu").addEventListener("click", () => title());
+  $("go").focus();
 }
 
 /** The opening cut scene, then whatever comes next. */
@@ -123,6 +169,7 @@ function story(next) {
 }
 
 function begin(seed) {
+  game.tutorial = null;
   game.run = new Run(seed);
   history.replaceState(null, "", `?seed=${encodeURIComponent(seed)}`);
   audio.play("pick");
@@ -146,7 +193,7 @@ function intro() {
       <p class="lead">${escape(p.intro)}</p>
       <p class="hint">${escape(p.hint)}</p>
       <p class="muted">Takes ${p.hits} good bites in a row. ${p.time} seconds until the wind gets up.</p>
-      ${game.run.level === 0 ? `<p class="muted">Knock things over for points. The angrier they get, the more the room is worth (up to ×${TIERS.at(-1).mult}), and the quicker they swat. Miss a bite or get swatted and you lose the room's points and one health. When the big gust comes you are blown out: hungry and the run is over, fed and it only costs you ${GUST.penalty} points.</p>` : ""}
+      ${game.run.level === 0 ? `<p class="muted">You're too small to push things over, but the pet and the person aren't: wake the pet and let it pounce at you beside their things, or get swatted at near them. The angrier they get, the more the room is worth (up to ×${TIERS.at(-1).mult}), and the quicker they swat. Miss a bite or get swatted and you lose the room's points and one health. When the big gust comes you are blown out: hungry and the run is over, fed and it only costs you ${GUST.penalty} points.</p>` : ""}
       <div class="row"><button class="btn" id="go">Go in</button></div>
     </div>`);
   $("go").addEventListener("click", play);
@@ -163,8 +210,11 @@ function play() {
   input.active = true;
   document.activeElement?.blur();
   $("hud").hidden = false;
+  $("hud").classList.toggle("practice", !!game.tutorial);
+  $("hud").classList.toggle("course", !!game.world.def.course);
+  $("coach").hidden = !game.tutorial;
   $("banner").classList.remove("go");
-  $("hud").classList.toggle("dark", !!game.world.level.theme.night);
+  $("hud").classList.toggle("dark", !!game.world.level.theme.night || game.world.level.light === "night");
   $("pause").hidden = false;
   $("touch").hidden = !input.touch;
   hud(true);
@@ -249,7 +299,7 @@ function over() {
   game.mode = "over";
   audio.play("over");
   const p = PEOPLE[game.run.level];
-  const cause = { bite: "A missed bite", swat: "A well-aimed swat", air: "A lungful of something unpleasant", wind: "The wind, on an empty stomach," }[game.world.cause];
+  const cause = { bite: "A missed bite", swat: "A well-aimed swat", air: "A lungful of something unpleasant", wind: "The wind, on an empty stomach,", pounce: `The ${game.world.animal?.kind ?? "animal"}` }[game.world.cause];
   endScreen(`${p.name} wins`, `${cause} did it. They will sleep well tonight.`);
 }
 
@@ -273,9 +323,10 @@ let last = {};
 let rolled = 0;
 let hitStop = 0;
 function bump(el) {
-  el.classList.remove("bump");
+  const name = el.id === "coach" ? "next" : "bump";
+  el.classList.remove(name);
   void el.offsetWidth;
-  el.classList.add("bump");
+  el.classList.add(name);
 }
 function banner(big, small = "") {
   const el = $("banner");
@@ -297,6 +348,12 @@ function hud(fresh) {
   const { run, world: w } = game;
   if (fresh) last = {};
   set("count", `${run.level + 1} of ${PEOPLE.length}`);
+  const tut = game.tutorial;
+  if (tut && !tut.finished) {
+    set("coach-step", `Step ${tut.index + 1} of ${tut.count}`);
+    set("coach-text", tut.text(w));
+    set("coach-nudge", tut.nudge);
+  }
   set("who", escape(w.def.name));
   set("hp", Array.from({ length: MAX_HP }, (_, i) => `<i class="${i < run.hp ? "" : "gone"}">${DROP}</i>`).join(""));
   $("hp").setAttribute("aria-label", `${run.hp} of ${MAX_HP} health`);
@@ -306,7 +363,8 @@ function hud(fresh) {
   box.className = prompt ? `on ${prompt.kind}` : "";
   if (prompt) set("prompt", `${prompt.kind === "act" ? "<kbd>Space</kbd>" : ""}<span>${escape(prompt.text)}</span>`);
   const tier = tierFor(w.person.rage);
-  const riding = w.tally.total(w.person.rage);
+  const best = tierFor(w.person.peakRage);
+  const riding = w.tally.total(w.person.peakRage);
   set("score", num(run.score));
   // The room's points roll up rather than jump.
   if (fresh || riding < rolled) rolled = riding;
@@ -329,10 +387,15 @@ function hud(fresh) {
   }
   if (last.edge !== tier.index) $("edge").dataset.tier = last.edge = tier.index;
   set("tier", tier.name);
-  set("mult", `×${tier.mult}`);
+  // The multiplier is the angriest they got; the bar is how angry they are now.
+  set("mult", `×${best.mult}`);
   const fill = `scaleX(${(w.person.rage / 100).toFixed(3)})`;
   if (last.fill !== fill) $("rage-fill").style.transform = last.fill = fill;
-  $("t-act").textContent = w.phase === "bite" ? "Bite" : w.phase === "escape" || (prompt?.kind === "act" && !w.spotInReach()) ? "Break" : "Land";
+  const peak = `${w.person.peakRage.toFixed(1)}%`;
+  if (last.peak !== peak) $("rage-peak").style.left = last.peak = peak;
+  const calming = w.hiddenFor > 0.5 && w.person.rage > 0 && (w.phase === "play" || w.phase === "escape");
+  if (last.calming !== calming) $("rage").classList.toggle("hidden", (last.calming = calming));
+  $("t-act").textContent = w.phase === "bite" ? "Bite" : w.animalInReach() ? "Wake" : w.propInReach() && !w.spotInReach() ? "Switch" : "Land";
   $("touch").hidden = !input.touch;
   input.biting = w.phase === "bite";
   document.body.classList.toggle("biting", input.biting);
@@ -359,10 +422,26 @@ function handle(e) {
     bump($("room"));
     if (e.kind === "dodge") audio.play("dodge");
     if (e.kind === "own") banner("Own goal", `+${e.pts}`);
+    else if (e.kind === "pet" && game.world.tally.lines.pet.count === 1) banner(game.world.animal?.kind === "dog" ? "Good boy" : "Good kitty", `+${e.pts}`);
     else if (e.kind === "list") banner("Whole list", `+${e.pts}`);
     else if (e.chain > 3 && e.chain % 3 === 1) banner(`Chain ${e.chain}`);
   }
-  if (e.type === "tier") {
+  if (e.type === "woke") {
+    audio.play(e.kind === "dog" ? "woof" : "meow");
+    toast(`The ${e.kind} is awake. Watch out`, true);
+  }
+  if (e.type === "crouch") audio.play("windup");
+  if (e.type === "pounce") audio.play(e.kind === "dog" ? "woof" : "hiss");
+  if (e.type === "calmer") toast(`Calming down: ${e.name}`);
+  if (e.type === "practiceHurt") toast({ swat: "Swatted! In a real room that costs a health.", air: "Out of breath! In a real room that costs a health." }[e.cause] ?? "That would cost a health in a real room.", true);
+  if (e.type === "ouch") {
+    renderer.shake = Math.max(renderer.shake, 0.45);
+    fx.flash(0.12, "224,85,61");
+    audio.play("refuse");
+    toast(e.full ? "Missed while they were furious. Swatted!" : "Missed! It stings. Rage +25, go again.", true);
+  }
+  if (e.type === "tier" && !e.best) toast(`${e.name} again`, e.index >= 3);
+  if (e.type === "tier" && e.best) {
     banner(e.name, `×${e.mult}`);
     hitStop = 0.14;
     renderer.kick = 1.4;
@@ -408,7 +487,7 @@ function afterHurt() {
   loadWorld();
   input.clear();
   hud(true);
-  const why = { bite: "Missed the bite", swat: "Swatted", air: "Out of breath", wind: "Blown away" }[cause];
+  const why = { pounce: `Pounced on by the ${world.animal?.kind ?? "animal"}`, bite: "Missed while they were furious", swat: "Swatted", air: "Out of breath", wind: "Blown away" }[cause];
   toast(`${why}. Room points lost, ${run.hp} health left.`, true);
 }
 
@@ -439,8 +518,31 @@ function tick(dt) {
     w.update(dt, input.read());
     const events = w.events.splice(0);
     for (const e of events) handle(e);
+    const tut = game.tutorial;
+    if (tut) {
+      if (tut.update(w, dt)) {
+        audio.play("task");
+        bump($("coach"));
+      }
+      if (tut.pinged) {
+        tut.pinged = false;
+        audio.tick(tut.ring + tut.index * 4 + 2, 120);
+        const [x, y] = renderer.toScreen(w.player.x, w.player.y, w.player.z);
+        fx.burst(x, y, 18, ["#f2c230", "#33333b", "#fff6e4"], { speed: 260 });
+      }
+      if (tut.needsRoom) {
+        tutorialRoom();
+        play();
+        toast("Room two: the real thing");
+        return;
+      }
+      w.guide = tut.target(w);
+      w.course = w.level.course && !tut.finished && tut.step.rings ? { rings: w.level.course, index: tut.step.rings[0] + tut.ring } : null;
+      w.guideHides = !tut.finished && !!tut.step.hides;
+      if (tut.finished && w.phase === "done" && w.phaseT > 0.6) return tutorialDone();
+    }
     if (w.phase === "hurt" && w.phaseT > 1.35) afterHurt();
-    else if (w.phase === "done" && w.phaseT > 0.9) bill();
+    else if (w.phase === "done" && w.phaseT > 0.9 && !game.tutorial) bill();
     else if (w.phase === "blown" && w.phaseT > 1.9) afterWind();
     if (game.mode === "play") hud();
   }
@@ -527,5 +629,5 @@ requestAnimationFrame(frame);
 
 // For poking at the game from the browser console, on your own machine only.
 if (["localhost", "127.0.0.1"].includes(location.hostname)) {
-  globalThis.nuisance = { game, fx, cutscene, story, tallyShow, handle, hud, renderer, tick, begin, intro, play, bill, title, win, over, World, Run };
+  globalThis.nuisance = { game, fx, cutscene, story, tutorial, tallyShow, handle, hud, renderer, tick, begin, intro, play, bill, title, win, over, World, Run };
 }

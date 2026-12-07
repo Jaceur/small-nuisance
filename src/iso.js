@@ -56,16 +56,20 @@ export function disc(ctx, x, y, z, r, fill) {
   }
 }
 
-function box(ctx, b, c) {
+/** No lighting: every face keeps the shape's own colour. */
+const plain = (face, c) => c;
+
+function box(ctx, b, c, f = plain) {
   const { x0, y0, z0, x1, y1, z1 } = b;
   if (z1 - z0 > 0.004) {
-    poly(ctx, [[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]], shade(c, -0.02));
-    poly(ctx, [[x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1]], shade(c, -0.17));
+    poly(ctx, [[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]], shade(f("y", c, b), -0.02));
+    poly(ctx, [[x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1]], shade(f("x", c, b), -0.17));
   }
-  poly(ctx, [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], shade(c, 0.14));
+  poly(ctx, [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], shade(f("top", c, b), 0.14));
 }
 
-function cylinder(ctx, p, c) {
+function cylinder(ctx, p, c, f = plain) {
+  const bounds = { x0: p.x - p.r, x1: p.x + p.r, y0: p.y - p.r, y1: p.y + p.r, z0: p.z0, z1: p.z1 };
   const cx = px(p.x, p.y);
   const b = py(p.x, p.y, p.z0);
   const t = py(p.x, p.y, p.z1);
@@ -81,10 +85,10 @@ function cylinder(ctx, p, c) {
   };
   if (p.z1 - p.z0 > 0.004) {
     const g = ctx.createLinearGradient(cx - big, 0, cx + big, 0);
-    g.addColorStop(0, shade(c, -0.02));
-    g.addColorStop(0.58, shade(c, -0.02));
-    g.addColorStop(0.6, shade(c, -0.17));
-    g.addColorStop(1, shade(c, -0.17));
+    g.addColorStop(0, shade(f("y", c, bounds), -0.02));
+    g.addColorStop(0.58, shade(f("y", c, bounds), -0.02));
+    g.addColorStop(0.6, shade(f("x", c, bounds), -0.17));
+    g.addColorStop(1, shade(f("x", c, bounds), -0.17));
     body();
     ctx.fillStyle = g;
     ctx.fill();
@@ -92,50 +96,54 @@ function cylinder(ctx, p, c) {
   if (rt > 1) {
     ctx.beginPath();
     ctx.ellipse(cx, t, rt, rt / 2, 0, 0, Math.PI * 2);
-    ctx.fillStyle = shade(c, 0.14);
+    ctx.fillStyle = shade(f("top", c, bounds), 0.14);
     ctx.fill();
   }
 }
 
-export function ball(ctx, x, y, z, r, c) {
+export function ball(ctx, x, y, z, r, c, f = plain) {
   const cx = px(x, y);
   const cy = py(x, y, z);
   const q = r * R;
+  const bounds = { x0: x - r, x1: x + r, y0: y - r, y1: y + r, z0: z - r, z1: z + r };
   ctx.beginPath();
   ctx.arc(cx, cy, q, 0, Math.PI * 2);
-  ctx.fillStyle = shade(c, -0.15);
+  ctx.fillStyle = shade(f("x", c, bounds), -0.15);
   ctx.fill();
   ctx.save();
   ctx.clip();
   ctx.beginPath();
   ctx.arc(cx - q * 0.22, cy - q * 0.24, q * 0.98, 0, Math.PI * 2);
-  ctx.fillStyle = shade(c, 0.04);
+  ctx.fillStyle = shade(f("top", c, bounds), 0.04);
   ctx.fill();
   ctx.restore();
 }
 
-function tent(ctx, b, c) {
+function tent(ctx, b, c0, f = plain) {
   const { x0, y0, x1, y1, z1 } = b;
+  const c = c0;
+  const t = (face) => f(face, c, b);
   const xm = (x0 + x1) / 2;
   const ym = (y0 + y1) / 2;
   if (!b.swap) {
-    poly(ctx, [[x0, y0, 0], [x1, y0, 0], [x1, ym, z1], [x0, ym, z1]], shade(c, 0.18));
-    poly(ctx, [[x0, y1, 0], [x1, y1, 0], [x1, ym, z1], [x0, ym, z1]], shade(c, 0.04));
-    poly(ctx, [[x1, y0, 0], [x1, y1, 0], [x1, ym, z1]], shade(c, -0.22));
+    poly(ctx, [[x0, y0, 0], [x1, y0, 0], [x1, ym, z1], [x0, ym, z1]], shade(t("top"), 0.18));
+    poly(ctx, [[x0, y1, 0], [x1, y1, 0], [x1, ym, z1], [x0, ym, z1]], shade(t("y"), 0.04));
+    poly(ctx, [[x1, y0, 0], [x1, y1, 0], [x1, ym, z1]], shade(t("x"), -0.22));
     poly(ctx, [[x1, ym - 0.3, 0], [x1, ym + 0.3, 0], [x1, ym, z1 * 0.8]], shade(c, -0.5));
   } else {
-    poly(ctx, [[x0, y0, 0], [x0, y1, 0], [xm, y1, z1], [xm, y0, z1]], shade(c, 0.18));
-    poly(ctx, [[x1, y0, 0], [x1, y1, 0], [xm, y1, z1], [xm, y0, z1]], shade(c, -0.16));
-    poly(ctx, [[x0, y1, 0], [x1, y1, 0], [xm, y1, z1]], shade(c, 0.02));
+    poly(ctx, [[x0, y0, 0], [x0, y1, 0], [xm, y1, z1], [xm, y0, z1]], shade(t("top"), 0.18));
+    poly(ctx, [[x1, y0, 0], [x1, y1, 0], [xm, y1, z1], [xm, y0, z1]], shade(t("x"), -0.16));
+    poly(ctx, [[x0, y1, 0], [x1, y1, 0], [xm, y1, z1]], shade(t("y"), 0.02));
     poly(ctx, [[xm - 0.3, y1, 0], [xm + 0.3, y1, 0], [xm, y1, z1 * 0.8]], shade(c, -0.5));
   }
 }
 
-export function drawPrim(ctx, p, color = p.c) {
-  if (p.t === "box") box(ctx, p, color);
-  else if (p.t === "cyl") cylinder(ctx, p, color);
-  else if (p.t === "ball") ball(ctx, p.x, p.y, p.z, p.r, color);
-  else tent(ctx, p, color);
+/** `faces`, if given, is (face, colour, bounds) => colour: how each face is lit. */
+export function drawPrim(ctx, p, color = p.c, faces = plain) {
+  if (p.t === "box") box(ctx, p, color, faces);
+  else if (p.t === "cyl") cylinder(ctx, p, color, faces);
+  else if (p.t === "ball") ball(ctx, p.x, p.y, p.z, p.r, color, faces);
+  else tent(ctx, p, color, faces);
 }
 
 export function primBounds(p) {

@@ -23,7 +23,7 @@ export class Run {
     this.rooms.push(room);
     this.score += room.total;
     this.stats.nuisances += room.nuisances;
-    for (const kind of ["breakage", "own"]) this.stats.broken += room.lines[kind]?.count ?? 0;
+    for (const kind of ["pet", "own", "barge"]) this.stats.broken += room.lines[kind]?.count ?? 0;
     this.stats.outbursts += room.lines.outburst?.count ?? 0;
     room.healed = room.allDone ? this.heal(1) : 0;
     return room;

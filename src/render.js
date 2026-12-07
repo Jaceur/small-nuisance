@@ -1,8 +1,10 @@
 // Draws one frame of a World onto a canvas.
 import { R, ball, disc, drawPrim, poly, primBounds, px, py, shade, sortIso } from "./iso.js";
 import { drawMosquito, drawPerson, personBounds } from "./characters.js";
+import { animalBounds, drawAnimal } from "./animal.js";
 import { skeleton } from "./body.js";
 import { PROPS, placePrim } from "./furniture.js";
+import { faceTinter, filterFor, lightShapes, sunShadow } from "./lighting.js";
 
 const INK = "#3a3340";
 const CREAM = "#fff6e4";
@@ -103,13 +105,14 @@ export class Renderer {
 
     this.ground(world);
     this.walls(world);
+    this.shapes = (L.light ?? "day") === "day" ? [] : lightShapes(world);
+    this.floorLight(world);
     this.cone(world);
     this.floorMarks(world);
     if (L.net && !L.net.torn) this.net(world, false);
     this.things(world);
     if (L.net && !L.net.torn) this.net(world, true);
     this.clouds(world);
-    this.glows(world);
     this.overlays(world);
 
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
@@ -135,7 +138,35 @@ export class Renderer {
     poly(ctx, [[0, 0, 0], [w, 0, 0], [w, h, 0], [0, h, 0]], th.floor);
 
     const style = th.floorStyle;
-    if (style === "checker") {
+    if (style === "lab") {
+      // Plain white tiles, a grey grid, and a hazard border.
+      ctx.strokeStyle = "rgba(60,60,70,.12)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (let x = 1; x < w; x++) {
+        ctx.moveTo(px(x, 0), py(x, 0));
+        ctx.lineTo(px(x, h), py(x, h));
+      }
+      for (let y = 1; y < h; y++) {
+        ctx.moveTo(px(0, y), py(0, y));
+        ctx.lineTo(px(w, y), py(w, y));
+      }
+      ctx.stroke();
+      const band = 0.28;
+      for (let a = 0; a < w; a += 0.5) {
+        poly(ctx, [[a, h - band, 0], [Math.min(w, a + 0.25), h - band, 0], [Math.min(w, a + 0.25 + band), h, 0], [Math.min(w, a + band), h, 0]], "#33333b");
+        poly(ctx, [[a + 0.25, h - band, 0], [Math.min(w, a + 0.5), h - band, 0], [Math.min(w, a + 0.5 + band), h, 0], [Math.min(w, a + 0.25 + band), h, 0]], "#f2c230");
+      }
+      for (let a = 0; a < h - band; a += 0.5) {
+        poly(ctx, [[w - band, a, 0], [w - band, Math.min(h, a + 0.25), 0], [w, Math.min(h, a + 0.25 + band), 0], [w, Math.min(h, a + band), 0]], "#33333b");
+        poly(ctx, [[w - band, a + 0.25, 0], [w - band, Math.min(h, a + 0.5), 0], [w, Math.min(h, a + 0.5 + band), 0], [w, Math.min(h, a + 0.25 + band), 0]], "#f2c230");
+      }
+      if (L.start) {
+        const s = L.start;
+        poly(ctx, [[s.x - 0.6, s.y - 0.6, 0.005], [s.x + 0.6, s.y - 0.6, 0.005], [s.x + 0.6, s.y + 0.6, 0.005], [s.x - 0.6, s.y + 0.6, 0.005]], "#f2c230");
+        poly(ctx, [[s.x - 0.45, s.y - 0.45, 0.006], [s.x + 0.45, s.y - 0.45, 0.006], [s.x + 0.45, s.y + 0.45, 0.006], [s.x - 0.45, s.y + 0.45, 0.006]], "#f6f6f3");
+      }
+    } else if (style === "checker") {
       for (let y = 0; y < h; y++) for (let x = (y % 2); x < w; x += 2) poly(ctx, [[x, y, 0], [x + 1, y, 0], [x + 1, y + 1, 0], [x, y + 1, 0]], th.floorB);
     } else if (style === "planks") {
       for (let y = 0; y < h; y++) {
@@ -218,13 +249,29 @@ export class Renderer {
       poly(ctx, [[-t, h, 0], [0, h, 0], [0, h, WALL], [-t, h, WALL]], shade(th.wallB, -0.12));
       poly(ctx, [[0, 0, 0], [w, 0, 0], [w, 0, 0.16], [0, 0, 0.16]], th.trim);
       poly(ctx, [[0, 0, 0], [0, h, 0], [0, h, 0.16], [0, 0, 0.16]], shade(th.trim, -0.08));
-      for (const d of L.decor) {
+      if (th.hazard) {
+        // Black and yellow skirting.
+        for (let a = 0; a < w; a += 0.4) poly(ctx, [[a, 0, 0], [Math.min(w, a + 0.2), 0, 0], [Math.min(w, a + 0.32), 0, 0.22], [Math.min(w, a + 0.12), 0, 0.22]], "#33333b");
+        for (let a = 0; a < h; a += 0.4) poly(ctx, [[0, a, 0], [0, Math.min(h, a + 0.2), 0], [0, Math.min(h, a + 0.32), 0.22], [0, Math.min(h, a + 0.12), 0.22]], "#2b2b33");
+      }
+      for (const d of th.signs ? [] : L.decor) {
         const s = d.size;
         const q = (a, z) => (d.wall === "n" ? [a, 0, z + (a - d.at) * d.tilt] : [0, a, z + (a - d.at) * d.tilt]);
         poly(ctx, [q(d.at - s, 1.3), q(d.at + s, 1.3), q(d.at + s, 1.3 + s * 1.7), q(d.at - s, 1.3 + s * 1.7)], th.trim);
         const i = s * 0.75;
         poly(ctx, [q(d.at - i, 1.3 + s * 0.25), q(d.at + i, 1.3 + s * 0.25), q(d.at + i, 1.3 + s * 1.45), q(d.at - i, 1.3 + s * 1.45)], PICTURES[d.hue]);
         poly(ctx, [q(d.at - i, 1.3 + s * 0.25), q(d.at + i, 1.3 + s * 0.25), q(d.at + i * 0.1, 1.3 + s)], shade(PICTURES[d.hue], -0.25));
+      }
+    }
+    if (th.signs) {
+      // Warning signs instead of pictures.
+      for (const d of L.decor) {
+        const q = (a, z) => (d.wall === "n" ? [a, 0, z] : [0, a, z]);
+        const s = d.size * 1.2;
+        poly(ctx, [q(d.at - s, 1.3), q(d.at + s, 1.3), q(d.at, 1.3 + s * 1.9)], "#33333b");
+        poly(ctx, [q(d.at - s * 0.8, 1.36), q(d.at + s * 0.8, 1.36), q(d.at, 1.3 + s * 1.62)], "#f2c230");
+        poly(ctx, [q(d.at - 0.03, 1.62), q(d.at + 0.03, 1.62), q(d.at + 0.03, 1.3 + s * 1.2), q(d.at - 0.03, 1.3 + s * 1.2)], "#33333b");
+        poly(ctx, [q(d.at - 0.03, 1.45), q(d.at + 0.03, 1.45), q(d.at + 0.03, 1.52), q(d.at - 0.03, 1.52)], "#33333b");
       }
     }
     for (const o of open) this.opening(world, o);
@@ -248,8 +295,9 @@ export class Renderer {
       }
     } else {
       poly(ctx, [q(at - 0.95, 0.85), q(at + 0.95, 0.85), q(at + 0.95, 2.25), q(at - 0.95, 2.25)], th.trim);
-      poly(ctx, [q(at - 0.82, 0.98), q(at + 0.82, 0.98), q(at + 0.82, 2.12), q(at - 0.82, 2.12)], go ? "#fff1b8" : th.sky);
-      if (!th.night) {
+      const night = th.night || world.level.light === "night";
+      poly(ctx, [q(at - 0.82, 0.98), q(at + 0.82, 0.98), q(at + 0.82, 2.12), q(at - 0.82, 2.12)], go ? "#fff1b8" : night ? "#2a3560" : th.sky);
+      if (!night) {
         poly(ctx, [q(at - 0.82, 0.98), q(at + 0.82, 0.98), q(at + 0.82, 1.25), q(at + 0.2, 1.4), q(at - 0.4, 1.2), q(at - 0.82, 1.3)], go ? "#e9d68c" : "#93b98c");
       } else {
         for (const [a, z] of [[-0.5, 1.8], [0.1, 1.5], [0.5, 1.95], [-0.2, 2]]) poly(ctx, [q(at + a, z), q(at + a + 0.05, z), q(at + a + 0.05, z + 0.05), q(at + a, z + 0.05)], "#e7e1ea");
@@ -270,7 +318,7 @@ export class Renderer {
     }
   }
 
-  cone(world) {
+  cone(world, outline = false) {
     const p = world.person;
     if (p.sight <= 0 || p.bitten) return;
     const ctx = this.ctx;
@@ -290,10 +338,19 @@ export class Renderer {
     ctx.closePath();
     const hot = p.susp / 100;
     const g = ctx.createRadialGradient(px(p.x, p.y), py(p.x, p.y), 10, px(p.x, p.y), py(p.x, p.y), range * R);
-    const col = p.state === "hunt" ? "200,70,50" : hot > 0.4 ? "224,140,60" : L.theme.night ? "255,236,170" : "255,222,130";
+    const col = p.state === "hunt" ? "200,70,50" : hot > 0.4 ? "224,140,60" : L.theme.night || L.light === "night" ? "225,230,255" : "255,222,130";
     g.addColorStop(0, `rgba(${col},${0.72})`);
     g.addColorStop(0.75, `rgba(${col},0.3)`);
     g.addColorStop(1, `rgba(${col},0.16)`);
+    if (outline) {
+      ctx.lineWidth = 2;
+      ctx.lineJoin = "round";
+      ctx.setLineDash([6, 5]);
+      ctx.strokeStyle = `rgba(${col},0.7)`;
+      ctx.stroke();
+      ctx.setLineDash([]);
+      return;
+    }
     ctx.fillStyle = g;
     ctx.fill();
     ctx.lineWidth = 1.5;
@@ -307,11 +364,15 @@ export class Renderer {
     const L = world.level;
     const p = world.person;
     const pl = world.player;
-    // Soft contact shadows.
+    // Soft contact shadows. In daylight they fall down and to the right; at night and at sunset
+    // the lights and the sun throw the real shadows, so these just sit underneath.
+    const lit = (L.light ?? "day") !== "day";
     for (const it of L.items) {
       if (!it.prims.length) continue;
       const m = 0.05;
-      poly(ctx, [[it.x0 + m, it.y0 + m + 0.1, 0], [it.x1 + 0.12, it.y0 + m + 0.1, 0], [it.x1 + 0.12, it.y1 + 0.12, 0], [it.x0 + m, it.y1 + 0.12, 0]], "rgba(40,26,50,.10)");
+      const o = lit ? -0.06 : 0.12;
+      const s = lit ? 0.04 : 0.1;
+      poly(ctx, [[it.x0 - (lit ? 0.06 : -m), it.y0 + (lit ? -0.06 : m + s), 0], [it.x1 + o, it.y0 + (lit ? -0.06 : m + s), 0], [it.x1 + o, it.y1 + o, 0], [it.x0 - (lit ? 0.06 : -m), it.y1 + o, 0]], "rgba(40,26,50,.10)");
     }
     if (!p.rest) disc(ctx, p.x, p.y, 0, 0.36, "rgba(40,26,50,.2)");
 
@@ -325,6 +386,14 @@ export class Renderer {
       ctx.setLineDash([]);
     }
 
+    // The animal, about to pounce.
+    const a = world.animal;
+    if (a && a.state === "crouch") {
+      const k = a.t / a.windup;
+      disc(ctx, a.target.x, a.target.y, 0.01, a.reach * 1.4, "rgba(224,140,60,.22)");
+      disc(ctx, a.target.x, a.target.y, 0.01, a.reach * 1.4 * k, "rgba(224,140,60,.45)");
+    }
+    if (a && a.state !== "leap") disc(ctx, a.x, a.y, 0, 0.28, "rgba(40,26,50,.18)");
     const sw = p.swat;
     if (sw.phase === "windup") {
       const k = sw.t / sw.length;
@@ -342,6 +411,28 @@ export class Renderer {
       ctx.strokeStyle = `rgba(255,246,228,${1 - k})`;
       ctx.stroke();
     }
+    // Places to hide, when it matters.
+    if ((world.showHides || world.guideHides) && (world.phase === "play" || world.phase === "escape")) {
+      for (const s of world.hideSpots) {
+        const k = 0.5 + 0.5 * Math.sin(world.time * 3 + s.x);
+        disc(ctx, s.x, s.y, 0.01, 0.34, `rgba(47,140,130,${0.22 + k * 0.12})`);
+        disc(ctx, s.x, s.y, 0.01, 0.34, null);
+        ctx.setLineDash([4, 4]);
+        ctx.lineWidth = 1.6;
+        ctx.strokeStyle = "rgba(47,127,122,.85)";
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+    }
+    if (world.guide?.ring && !world.guide.hoop) {
+      const g = world.guide;
+      const k = (world.time * 1.2) % 1;
+      disc(ctx, g.x, g.y, 0.01, 0.55, "rgba(255,206,115,.35)");
+      disc(ctx, g.x, g.y, 0.01, 0.3 + k * 0.5, null);
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = `rgba(224,128,60,${1 - k})`;
+      ctx.stroke();
+    }
     // The mosquito's shadow falls on whatever is below.
     disc(ctx, pl.x, pl.y, 0.01, 0.17, "rgba(40,26,50,.32)");
   }
@@ -353,7 +444,14 @@ export class Renderer {
     for (const it of L.items) {
       if (!it.prims.length) continue;
       it.sorted ??= sortIso(it.prims, primBounds);
-      list.push({ x0: it.x0, y0: it.y0, x1: it.x1, y1: it.y1, z0: 0, z1: it.h, draw: () => { for (const p of it.sorted) drawPrim(ctx, p, this.glowColor(world, p)); } });
+      const faces = this.faces(world, it);
+      list.push({ x0: it.x0, y0: it.y0, x1: it.x1, y1: it.y1, z0: 0, z1: it.h, draw: () => {
+          for (const p of it.sorted) {
+            if (p.glow) drawPrim(ctx, p, this.glowColor(world, p));
+            else drawPrim(ctx, p, p.c, faces);
+          }
+        },
+      });
     }
     for (const pr of L.props) {
       const prims = PROPS[pr.kind].prims(pr.done, pr.t < 4 || pr.kind === "radio" ? pr.t : 0);
@@ -361,26 +459,42 @@ export class Renderer {
       list.push({
         x0: pr.x - 0.28, y0: pr.y - 0.28, x1: pr.x + 0.28, y1: pr.y + 0.28, z0: pr.z, z1: pr.z + (pr.kind === "lamp" ? 1.5 : 0.6),
         draw: () => {
+          const glowing = pr.kind === "lamp" && !pr.done;
+          const faces = this.faces(world, { x0: pr.x - 0.25, x1: pr.x + 0.25, y0: pr.y - 0.25, y1: pr.y + 0.25 });
           for (const p of sortIso(prims, primBounds)) {
             const q = placePrim(p, pr.x, pr.y, false);
             const lift = pr.z + kick;
-            drawPrim(ctx, p.t === "ball" ? { ...q, z: q.z + lift } : { ...q, z0: q.z0 + lift, z1: q.z1 + lift });
+            const at = p.t === "ball" ? { ...q, z: q.z + lift } : { ...q, z0: q.z0 + lift, z1: q.z1 + lift };
+            if (glowing) drawPrim(ctx, at);
+            else drawPrim(ctx, at, p.c, faces);
           }
         },
       });
     }
-    list.push({ ...personBounds(world.person), draw: () => drawPerson(ctx, world.person, world.time) });
+    const filtered = (x, y, fn) => () => {
+      ctx.save();
+      ctx.filter = filterFor(L.light ?? "day", this.shapes, x, y);
+      fn();
+      ctx.restore();
+    };
+    list.push({ ...personBounds(world.person), draw: filtered(world.person.x, world.person.y, () => drawPerson(ctx, world.person, world.time)) });
+    if (world.animal) list.push({ ...animalBounds(world.animal), draw: filtered(world.animal.x, world.animal.y, () => drawAnimal(ctx, world.animal, world.time)) });
     const pl = world.player;
     const gone = world.phase === "done" || (world.phase === "hurt" && world.phaseT > 0.12);
     if (!gone) {
       const onSkin = world.phase === "bite";
       list.push({
         x0: pl.x - 0.1 + (onSkin ? 1 : 0), y0: pl.y - 0.1 + (onSkin ? 1 : 0), x1: pl.x + 0.1 + (onSkin ? 1 : 0), y1: pl.y + 0.1 + (onSkin ? 1 : 0), z0: pl.z - 0.05 + (onSkin ? 1 : 0), z1: pl.z + 0.15 + (onSkin ? 1 : 0),
-        draw: () => drawMosquito(ctx, pl, world.time),
+        draw: () => drawMosquito(ctx, pl, world.time, { flower: true }),
       });
     }
     for (const o of sortIso(list)) o.draw();
     if (world.phase === "hurt" && world.cause !== "air") this.splat(world);
+  }
+
+  /** How to colour each face of something standing on `rect`, given the lights that reach it. */
+  faces(world, rect) {
+    return faceTinter(world.level.light ?? "day", this.shapes ?? [], rect);
   }
 
   glowColor(world, p) {
@@ -389,6 +503,10 @@ export class Renderer {
     if (p.glow === "monitor") {
       if (world.person.bitten) return "#c8553d";
       return world.person.round ? ["#7fe0d2", "#8fd4e8", "#a6e8c9"][Math.floor(t * 5) % 3] : "#e0a458";
+    }
+    if (p.glow === "tv") {
+      const on = world.level.props.some((pr) => pr.kind === "tv" && pr.done);
+      return on ? ["#8fd4e8", "#a6e8c9", "#f2c14e", "#e88f7a"][Math.floor(t * 3) % 4] : "#2b2c33";
     }
     if (p.glow === "belt") return Math.floor(t * 8) % 2 ? "#33343b" : "#3b3c44";
     if (p.glow === "fire") return Math.sin(t * 13 + p.x) > 0 ? p.c : "#f0a04b";
@@ -497,26 +615,66 @@ export class Renderer {
     }
   }
 
-  glows(world) {
+  /**
+   * Night or sunset, on the floor and walls only: a tint of dark, with each light's traced pool
+   * cut out of it (hard edges, one softer band), then long sun shadows at sunset.
+   */
+  floorLight(world) {
     const ctx = this.ctx;
     const L = world.level;
-    const glow = (x, y, z, r, col, a) => {
-      const gx = px(x, y);
-      const gy = py(x, y, z);
-      const g = ctx.createRadialGradient(gx, gy, 4, gx, gy, r);
-      g.addColorStop(0, `rgba(${col},${a})`);
-      g.addColorStop(1, `rgba(${col},0)`);
-      ctx.fillStyle = g;
-      ctx.fillRect(gx - r, gy - r, r * 2, r * 2);
+    const mode = L.light ?? "day";
+    if (mode === "day") return;
+    const dark = (this.darkCanvas ??= document.createElement("canvas"));
+    if (dark.width !== this.canvas.width || dark.height !== this.canvas.height) {
+      dark.width = this.canvas.width;
+      dark.height = this.canvas.height;
+    }
+    const d = dark.getContext("2d");
+    d.setTransform(1, 0, 0, 1, 0, 0);
+    d.globalCompositeOperation = "source-over";
+    d.clearRect(0, 0, dark.width, dark.height);
+    d.fillStyle = mode === "night" ? `rgba(30,30,80,${L.effects?.dark ? 0.46 : 0.34})` : "rgb(255,168,120)";
+    d.fillRect(0, 0, dark.width, dark.height);
+    d.setTransform(ctx.getTransform());
+    const path = (g, pts) => {
+      g.beginPath();
+      pts.forEach(([x, y], i) => (i ? g.lineTo(px(x, y), py(x, y)) : g.moveTo(px(x, y), py(x, y))));
+      g.closePath();
     };
-    if (L.fire) glow(L.fire.x, L.fire.y, 0.4, 170 + Math.sin(world.time * 9) * 6, "255,176,84", 0.34);
-    for (const pr of L.props) if (pr.kind === "lamp" && !pr.done) glow(pr.x, pr.y, 1.3, 110, "255,226,150", L.theme.night ? 0.4 : 0.22);
-    if (L.effects?.dark) {
-      ctx.save();
-      ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-      ctx.fillStyle = "rgba(34,28,66,.26)";
-      ctx.fillRect(0, 0, this.w, this.h);
-      ctx.restore();
+    d.globalCompositeOperation = "destination-out";
+    for (const s of this.shapes) {
+      const k = s.k ?? 1;
+      d.fillStyle = `rgba(0,0,0,${0.55 * k})`;
+      path(d, s.outer);
+      d.fill();
+      d.fillStyle = `rgba(0,0,0,${0.45 * k})`;
+      path(d, s.inner);
+      d.fill();
+    }
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    if (mode === "sunset") {
+      ctx.globalCompositeOperation = "multiply";
+      ctx.globalAlpha = 0.55;
+    }
+    ctx.drawImage(dark, 0, 0);
+    ctx.restore();
+    for (const s of this.shapes) {
+      ctx.fillStyle = `rgba(${s.col},${(mode === "sunset" ? 0.3 : 0.26) * (s.k ?? 1)})`;
+      path(ctx, s.inner);
+      ctx.fill();
+    }
+    if (mode === "sunset") {
+      // A low sun: everything standing throws a long shadow.
+      ctx.fillStyle = "rgba(90,40,60,.16)";
+      for (const it of L.items) {
+        if (!it.prims.length || it.h < 0.3) continue;
+        path(ctx, sunShadow(it, it.h));
+        ctx.fill();
+      }
+      const p = world.person;
+      path(ctx, sunShadow({ x0: p.x - 0.2, y0: p.y - 0.2, x1: p.x + 0.2, y1: p.y + 0.2 }, p.rest ? 1 : 1.8));
+      ctx.fill();
     }
   }
 
@@ -549,6 +707,18 @@ export class Renderer {
     }
     if (world.phase === "play" || world.phase === "escape") {
       const near = world.propInReach();
+      // A sleeping animal, waiting to be woken.
+      const a = world.animal;
+      if (a && a.state === "asleep") {
+        for (let i = 0; i < 3; i++) {
+          const k = (t * 0.6 + i / 3) % 1;
+          ctx.globalAlpha = Math.sin(k * Math.PI);
+          ctx.font = `700 ${10 + k * 7}px ${FONT}`;
+          ctx.fillStyle = INK;
+          ctx.fillText("z", px(a.x, a.y) + 6 + k * 12, py(a.x, a.y, 0.5) - k * 24);
+        }
+        ctx.globalAlpha = 1;
+      }
       for (const pr of world.level.props) {
         if (pr.done) continue;
         if (pr.clutter) {
@@ -579,9 +749,60 @@ export class Renderer {
         ctx.fill();
       }
     }
+    // Rings to fly through, standing up at flying height.
+    if (world.course) {
+      const { rings, index } = world.course;
+      rings.forEach((r, i) => {
+        if (i < index || i > index + 1) return;
+        const now = i === index;
+        const x = px(r.x, r.y);
+        const y = py(r.x, r.y, 1.2);
+        const k = now ? 1 + Math.sin(t * 6) * 0.06 : 0.8;
+        ctx.save();
+        ctx.globalAlpha = now ? 1 : 0.35;
+        ctx.beginPath();
+        ctx.moveTo(x, py(r.x, r.y, 0));
+        ctx.lineTo(x, y + 26 * k);
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = "#33333b";
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.ellipse(x, y, 22 * k, 26 * k, 0, 0, Math.PI * 2);
+        ctx.lineWidth = 9;
+        ctx.strokeStyle = "#33333b";
+        ctx.stroke();
+        ctx.lineWidth = 5;
+        ctx.setLineDash([9, 7]);
+        ctx.strokeStyle = "#f2c230";
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.font = `700 14px ${FONT}`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = "#33333b";
+        ctx.fillText(String((i % 4) + 1), x, y - 40 * k);
+        ctx.restore();
+      });
+    }
+    // Loud flying near someone: sound waves off the wings.
+    if (world.buzzing && !world.def.inert) {
+      const x = px(pl.x, pl.y);
+      const y = py(pl.x, pl.y, pl.z);
+      ctx.lineCap = "round";
+      for (let i = 0; i < 3; i++) {
+        const k = (t * 3 + i / 3) % 1;
+        ctx.beginPath();
+        ctx.arc(x, y, 12 + k * 26, -0.9, 0.9);
+        ctx.moveTo(x - 12 - k * 26, y);
+        ctx.arc(x, y, 12 + k * 26, Math.PI - 0.9, Math.PI + 0.9);
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = `rgba(200,85,61,${1 - k})`;
+        ctx.stroke();
+      }
+    }
     // See yourself through furniture.
     const hidden = world.phase === "play" || world.phase === "escape";
-    if (hidden && this.covered(world)) drawMosquito(ctx, pl, t, { ghost: true });
+    if (hidden && this.covered(world)) drawMosquito(ctx, pl, t, { ghost: true, flower: true });
     if (pl.breath < 0.99 && hidden) {
       const x = px(pl.x, pl.y);
       const y = py(pl.x, pl.y, pl.z) - 4;
@@ -735,9 +956,9 @@ export class Renderer {
     }
     ctx.globalAlpha = 1;
     // Where to go, if it is off screen.
-    if (world.phase === "escape") {
-      const e = world.level.exit;
-      const [ex, ey] = this.toScreen(e.x, e.y, 1.4);
+    const goal = world.phase === "escape" ? { ...world.level.exit, z: 1.4 } : world.phase === "play" ? world.guide : null;
+    if (goal) {
+      const [ex, ey] = this.toScreen(goal.x, goal.y, goal.z ?? 1.4);
       const cx = Math.max(40, Math.min(this.w - 40, ex));
       const cy = Math.max(90, Math.min(this.h - 110, ey - 46));
       ctx.save();

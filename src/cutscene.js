@@ -270,8 +270,8 @@ export class Cutscene {
     this.pairAt = [(pa[0] + pb[0]) / 2, (pa[1] + pb[1]) / 2 - 20 * this.u];
     const size = 2 * this.u + 0.4;
     const settled = land > 0.95;
-    this.bug(ctx, ...pb, size, { heading: settled ? -Math.PI / 4 : k < 0.5 ? Math.PI * 0.75 : -Math.PI / 4, perched: settled }, { mood: "love" });
-    this.bug(ctx, ...pa, size, { heading: settled ? Math.PI * 0.75 : k < 0.5 ? -Math.PI / 4 : Math.PI * 0.75, perched: settled }, { mood: "love", flower: true });
+    this.bug(ctx, ...pb, size, { heading: settled ? -Math.PI / 4 : k < 0.5 ? Math.PI * 0.75 : -Math.PI / 4, perched: settled }, { mood: "love", flower: true });
+    this.bug(ctx, ...pa, size, { heading: settled ? Math.PI * 0.75 : k < 0.5 ? -Math.PI / 4 : Math.PI * 0.75, perched: settled }, { mood: "love" });
     if (settled) {
       const beat = 1 + 0.16 * Math.abs(Math.sin(t * 5));
       ctx.save();
@@ -344,15 +344,15 @@ export class Cutscene {
     this.target = [w / 2 + gap, rim];
     const size = 2 * this.u + 0.4;
     if (!hit) {
-      this.bug(ctx, w / 2 - gap, rim, size, { heading: -Math.PI / 4, perched: true }, { mood: t > 0.9 ? "shock" : "love" });
-      this.bug(ctx, w / 2 + gap, rim, size, { heading: Math.PI * 0.75, perched: true }, { mood: t > 0.9 ? "shock" : "love", flower: true });
+      this.bug(ctx, w / 2 - gap, rim, size, { heading: -Math.PI / 4, perched: true }, { mood: t > 0.9 ? "shock" : "love", flower: true });
+      this.bug(ctx, w / 2 + gap, rim, size, { heading: Math.PI * 0.75, perched: true }, { mood: t > 0.9 ? "shock" : "love" });
       return;
     }
     // Flung clear, and looking back.
     const f = ease(since / 0.5);
     const x = lerp(w / 2 - gap, w * 0.2, f);
     const y = lerp(rim, h * 0.36, f) + (since > 0.5 ? Math.sin(since * 3) * 3 : 0);
-    this.bug(ctx, x, y, size, { heading: -Math.PI / 4, spin: since < 0.5 ? (1 - f) * 9 : 0 }, { mood: "shock" });
+    this.bug(ctx, x, y, size, { heading: -Math.PI / 4, spin: since < 0.5 ? (1 - f) * 9 : 0 }, { mood: "shock", flower: true });
     // Splat, and one petal.
     ctx.save();
     ctx.translate(w / 2 + gap, rim);
@@ -378,7 +378,7 @@ export class Cutscene {
     ctx.rotate(since * 3);
     ctx.beginPath();
     ctx.ellipse(0, 0, 9 * this.u, 5 * this.u, 0, 0, Math.PI * 2);
-    ctx.fillStyle = "#ff8d8d";
+    ctx.fillStyle = "rgba(214,240,240,.85)";
     ctx.fill();
     ctx.restore();
     const gone = this.love === 0;
@@ -424,7 +424,7 @@ export class Cutscene {
     g.addColorStop(1, "rgba(255,200,170,0)");
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, w, h);
-    this.bug(ctx, bx, by, size, { heading: -Math.PI / 4, perched: cracked }, { mood: cracked ? "sad" : "shock" });
+    this.bug(ctx, bx, by, size, { heading: -Math.PI / 4, perched: cracked }, { mood: cracked ? "sad" : "shock", flower: true });
     const hx = w * 0.68;
     const hy = h * 0.36;
     this.heartAt = [hx, hy];
@@ -519,7 +519,7 @@ export class Cutscene {
     ctx.restore();
     const mx = w / 2 + px(-0.9, 0.75) * z;
     const my = h * 0.56 + py(-0.9, 0.75, 0.22) * z;
-    this.bug(ctx, mx, my, 1.9 * z * 0.62, { heading: -Math.PI / 4, perched: true }, { mood: t > 5 ? "angry" : "sad" });
+    this.bug(ctx, mx, my, 1.9 * z * 0.62, { heading: -Math.PI / 4, perched: true }, { mood: t > 5 ? "angry" : "sad", flower: true });
     // A leaf for an umbrella.
     ctx.save();
     ctx.translate(mx + 2 * z, my - 27 * z);
@@ -651,7 +651,7 @@ export class Cutscene {
     }
     // The author, admiring the work.
     const k = ease((t - 4.7) / 0.5);
-    if (k > 0) this.bug(ctx, lerp(-80, w * 0.5, k), h * 0.49, 3.2 * this.u + 0.6, { heading: -Math.PI / 4 }, { mood: "angry" });
+    if (k > 0) this.bug(ctx, lerp(-80, w * 0.5, k), h * 0.49, 3.2 * this.u + 0.6, { heading: -Math.PI / 4 }, { mood: "angry", flower: true });
   }
 
   // --- 6. The vow --------------------------------------------------------
@@ -697,7 +697,7 @@ export class Cutscene {
     const since = this.time - this.titleAt;
     const pulse = 1 + Math.sin(t * 9) * 0.02 * heat;
     const size = (8.5 + heat * 0.7) * this.u * pulse;
-    this.bug(ctx, w / 2 - 20 * this.u, titled ? h * 0.7 : h * 0.66, titled ? size * 0.8 : size, { heading: -Math.PI / 4, pace: 0.2 }, { mood: "angry" });
+    this.bug(ctx, w / 2 - 20 * this.u, titled ? h * 0.7 : h * 0.66, titled ? size * 0.8 : size, { heading: -Math.PI / 4, pace: 0.2 }, { mood: "angry", flower: true });
     if (!titled) {
       const cur = this.words.at(-1);
       if (cur) this.word(ctx, cur.text, w / 2, h * 0.34, (74 + this.words.length * 12) * this.u + 10, { scale: slam(this.time - cur.at, 3.6), rot: this.words.length % 2 ? -0.05 : 0.05, glow: 10 + heat * 8, fill: cur.text === "Next." ? "#ffce73" : CREAM });

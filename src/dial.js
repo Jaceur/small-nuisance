@@ -1,9 +1,12 @@
 // The bite skill check. Pure logic: drawing lives in render.js.
 // The needle starts at the top and sweeps once. Press inside the zone, before it passes.
+// With `retry` on, a miss goes round again instead of ending the bite.
 
 export class Dial {
   constructor({ hits, period, zone, perfect, rng, wobble = 0, alternate = false }) {
     Object.assign(this, { hits, period, zone, perfect, rng, wobble, alternate });
+    this.retry = false;
+    this.misses = 0;
     this.done = 0;
     this.perfects = 0;
     this.result = null; // "success" or "fail" once finished
@@ -23,8 +26,7 @@ export class Dial {
   }
   update(dt) {
     if (this.result) return;
-    if (this.phase !== "pause" || this.last !== "miss") this.t += dt;
-    else this.t += dt;
+    this.t += dt;
     if (this.phase === "ready" && this.t >= 0.55) {
       this.phase = "spin";
       this.t = 0;
@@ -32,7 +34,7 @@ export class Dial {
       this.angle += (360 / this.period) * dt;
       if (this.angle > this.start + this.zone + 2) this.miss();
     } else if (this.phase === "pause" && this.t >= 0.45) {
-      if (this.last === "miss") this.result = "fail";
+      if (this.last === "miss" && !this.retry) this.result = "fail";
       else if (this.done >= this.hits) this.result = "success";
       else this.next();
     }
@@ -50,6 +52,7 @@ export class Dial {
   }
   miss() {
     this.last = "miss";
+    this.misses++;
     this.hold();
     return this.last;
   }

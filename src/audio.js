@@ -158,6 +158,8 @@ export class Audio {
       case "squish": this.noise(0.2, { vol: 0.18, freq: 500 }); this.tone(300, 0.2, { vol: 0.1, to: 180 }); break;
       case "ring": for (let i = 0; i < 6; i++) this.tone(i % 2 ? 1180 : 980, 0.09, { type: "square", vol: 0.045, at: i * 0.09 }); break;
       case "radio": [440, 554, 659, 554, 440].forEach((f, i) => this.tone(f, 0.2, { type: "square", vol: 0.03, at: i * 0.16 })); break;
+      case "woof": this.tone(220, 0.12, { type: "sawtooth", vol: 0.12, to: 150 }); this.tone(200, 0.14, { type: "sawtooth", vol: 0.12, to: 140, at: 0.18 }); break;
+      case "hiss": this.noise(0.4, { vol: 0.2, freq: 5000, type: "highpass" }); break;
       case "meow": this.tone(500, 0.5, { type: "sawtooth", vol: 0.06, to: 820, attack: 0.1 }); this.tone(820, 0.3, { type: "sawtooth", vol: 0.05, to: 500, at: 0.4 }); break;
       default:
     }

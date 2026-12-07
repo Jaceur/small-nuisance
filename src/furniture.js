@@ -8,10 +8,14 @@ export const TENT = (x0, y0, z0, x1, y1, z1, c, extra) => ({ t: "tent", x0, y0, 
 
 const BOOKS = ["#c8553d", "#2f7f7a", "#e0a458", "#5b5f97", "#8a9a5b", "#b0707a", "#e9d8a6"];
 
-/** kind -> { w, d, h, make(rng, pal) }. `tall` things block flight and sight. */
+/**
+ * kind -> { w, d, h, make(rng, pal) }. `tall` things block flight and sight.
+ * Placement rules: `wall` only stands against a back wall, `max` is the most per room,
+ * `facesTv` is only placed in front of the TV, facing it.
+ */
 export const FURNITURE = {
   bookcase: {
-    w: 2, d: 1, h: 2.2, tall: true,
+    w: 2, d: 1, h: 2.2, tall: true, wall: true,
     make(rng, pal) {
       const out = [B(0.04, 0.15, 0, 1.96, 0.72, 2.2, pal.wood)];
       for (const z of [0.2, 0.85, 1.5]) {
@@ -27,7 +31,7 @@ export const FURNITURE = {
     },
   },
   wardrobe: {
-    w: 2, d: 1, h: 2.3, tall: true,
+    w: 2, d: 1, h: 2.3, tall: true, wall: true, max: 1,
     make: (rng, pal) => [
       B(0.04, 0.12, 0, 1.96, 0.85, 2.3, pal.wood),
       B(0.12, 0.85, 0.14, 0.97, 0.88, 2.16, pal.woodLight),
@@ -37,7 +41,7 @@ export const FURNITURE = {
     ],
   },
   dresser: {
-    w: 2, d: 1, h: 1.05,
+    w: 2, d: 1, h: 1.05, wall: true, max: 2,
     make: (rng, pal) => [
       B(0.05, 0.2, 0, 1.95, 0.85, 1.05, pal.woodLight),
       ...[0.1, 0.42, 0.74].flatMap((z) => [
@@ -47,7 +51,7 @@ export const FURNITURE = {
     ],
   },
   fridge: {
-    w: 1, d: 1, h: 2.1, tall: true,
+    w: 1, d: 1, h: 2.1, tall: true, wall: true, max: 1,
     make: (rng, pal) => [
       B(0.06, 0.1, 0, 0.94, 0.85, 2.1, pal.white),
       B(0.1, 0.85, 1.35, 0.9, 0.88, 2.04, pal.accent2),
@@ -58,7 +62,7 @@ export const FURNITURE = {
     ],
   },
   larder: {
-    w: 1, d: 1, h: 2.3, tall: true,
+    w: 1, d: 1, h: 2.3, tall: true, wall: true, max: 1,
     make: (rng, pal) => [
       B(0.04, 0.08, 0, 0.96, 0.85, 2.3, pal.woodLight),
       B(0.1, 0.85, 0.1, 0.9, 0.87, 1.1, pal.wood),
@@ -66,7 +70,7 @@ export const FURNITURE = {
     ],
   },
   counter: {
-    w: 2, d: 1, h: 0.95, station: true,
+    w: 2, d: 1, h: 0.95, wall: true, station: true,
     make: (rng, pal) => [
       B(0, 0.1, 0, 2, 0.85, 0.87, pal.woodLight),
       B(0.1, 0.85, 0.1, 0.95, 0.87, 0.75, pal.accent2),
@@ -78,7 +82,7 @@ export const FURNITURE = {
     ],
   },
   stove: {
-    w: 1, d: 1, h: 0.95, station: true, stove: true,
+    w: 1, d: 1, h: 0.95, wall: true, max: 1, station: true, stove: true,
     make: (rng, pal) => [
       B(0, 0.1, 0, 1, 0.88, 0.92, "#5c5f66"),
       B(0.12, 0.88, 0.12, 0.88, 0.9, 0.6, "#3c3e45"),
@@ -88,7 +92,7 @@ export const FURNITURE = {
     ],
   },
   island: {
-    w: 3, d: 1, h: 0.95, station: true,
+    w: 3, d: 1, h: 0.95, max: 1, station: true,
     make: (rng, pal) => [
       B(0.15, 0.1, 0, 2.85, 0.9, 0.87, pal.accent2),
       B(0, 0, 0.87, 3, 1, 0.95, pal.wood),
@@ -100,7 +104,7 @@ export const FURNITURE = {
     ],
   },
   sofa: {
-    w: 3, d: 1, h: 0.85,
+    w: 3, d: 1, h: 0.85, max: 1, facesTv: true,
     make: (rng, pal) => [
       B(0.05, 0.05, 0.1, 2.95, 0.4, 0.95, pal.soft),
       B(0.05, 0.4, 0.1, 2.95, 0.95, 0.42, pal.soft),
@@ -120,7 +124,7 @@ export const FURNITURE = {
     ],
   },
   table: {
-    w: 2, d: 2, h: 0.8,
+    w: 2, d: 2, h: 0.8, max: 1,
     make: (rng, pal) => [
       C(1, 1, 0.45, 0, 0.08, pal.woodDark),
       C(1, 1, 0.1, 0.08, 0.7, pal.woodDark),
@@ -198,11 +202,11 @@ export const FURNITURE = {
     make: (rng, pal) => [S(0.45, 0.5, 0.45, 0.48, pal.stone), S(0.6, 0.55, 0.85, 0.42, pal.stoneLight), S(0.45, 0.45, 1.15, 0.3, pal.stone)],
   },
   pool: {
-    w: 2, d: 2, h: 0.3,
+    w: 2, d: 2, h: 0.3, max: 1,
     make: (rng, pal) => [C(1, 1, 0.95, 0, 0.28, pal.accent), C(1, 1, 0.82, 0.28, 0.3, "#8fd0d4"), S(0.8, 1.1, 0.42, 0.13, "#f2c14e")],
   },
   parasol: {
-    w: 1, d: 1, h: 0.5,
+    w: 1, d: 1, h: 0.5, max: 1,
     make: (rng, pal) => [
       C(0.5, 0.5, 0.25, 0, 0.1, pal.stone),
       C(0.5, 0.5, 0.04, 0.1, 2.2, pal.white),
@@ -219,7 +223,7 @@ export const FURNITURE = {
     ],
   },
   tent: {
-    w: 3, d: 2, h: 1.7, tall: true,
+    w: 3, d: 2, h: 1.7, tall: true, max: 1,
     make: (rng, pal) => [TENT(0.1, 0.1, 0, 2.9, 1.9, 1.7, pal.accent2)],
   },
   log: {
@@ -248,7 +252,7 @@ export const FURNITURE = {
     ],
   },
   shelving: {
-    w: 2, d: 1, h: 2.2, tall: true,
+    w: 2, d: 1, h: 2.2, tall: true, wall: true,
     make(rng, pal) {
       const out = [B(0.03, 0.15, 0, 1.97, 0.2, 2.2, pal.metal)];
       for (const z of [0.15, 0.85, 1.55]) {
@@ -265,7 +269,7 @@ export const FURNITURE = {
     make: (rng, pal) => [C(0.5, 0.5, 0.36, 0, 1.0, pal.accent), C(0.5, 0.5, 0.375, 0.28, 0.36, pal.metal), C(0.5, 0.5, 0.375, 0.64, 0.72, pal.metal)],
   },
   locker: {
-    w: 1, d: 1, h: 2, tall: true,
+    w: 1, d: 1, h: 2, tall: true, wall: true,
     make: (rng, pal) => [
       B(0.06, 0.1, 0, 0.94, 0.85, 2, pal.accent2),
       B(0.12, 0.85, 0.1, 0.48, 0.87, 1.9, pal.metal),
@@ -273,7 +277,7 @@ export const FURNITURE = {
     ],
   },
   bag: {
-    w: 1, d: 1, h: 2.1, tall: true,
+    w: 1, d: 1, h: 2.1, tall: true, max: 2,
     make: (rng, pal) => [
       C(0.5, 0.5, 0.4, 0, 0.12, "#3c3e45"),
       C(0.5, 0.5, 0.27, 0.35, 1.85, pal.accent),
@@ -282,7 +286,7 @@ export const FURNITURE = {
     ],
   },
   weights: {
-    w: 2, d: 1, h: 0.85,
+    w: 2, d: 1, h: 0.85, wall: true, max: 2,
     make: (rng, pal) => [
       B(0.05, 0.25, 0, 0.15, 0.8, 0.8, "#4a4d55"),
       B(1.85, 0.25, 0, 1.95, 0.8, 0.8, "#4a4d55"),
@@ -293,15 +297,15 @@ export const FURNITURE = {
     ],
   },
   gymball: {
-    w: 1, d: 1, h: 0.85,
+    w: 1, d: 1, h: 0.85, max: 2,
     make: (rng, pal) => [S(0.5, 0.5, 0.42, 0.42, pal.accent2)],
   },
   tv: {
-    w: 2, d: 1, h: 1.35,
+    w: 2, d: 1, h: 1.35, wall: true, max: 1,
     make: (rng, pal) => [
       B(0.1, 0.3, 0, 1.9, 0.85, 0.5, pal.wood),
       B(0.3, 0.5, 0.55, 1.7, 0.58, 1.35, "#33343b"),
-      B(0.36, 0.58, 0.61, 1.64, 0.59, 1.29, pal.accent2),
+      B(0.36, 0.58, 0.61, 1.64, 0.59, 1.29, "#2b2c33", { glow: "tv" }),
       B(0.9, 0.48, 0.5, 1.1, 0.62, 0.55, "#33343b"),
     ],
   },
@@ -320,9 +324,19 @@ export const FURNITURE = {
   },
 };
 
-/** Moves a local prim by (dx, dy), swapping x and y first if it stands against the left wall. */
-export function placePrim(p, dx, dy, swap) {
-  const q = { ...p };
+/**
+ * Moves a local prim by (dx, dy). `flip` ({ w, d }) turns it round to face the other way first;
+ * `swap` then swaps x and y, for things standing against the left wall.
+ */
+export function placePrim(p, dx, dy, swap, flip) {
+  let q = { ...p };
+  if (flip) {
+    const { w, d } = flip;
+    q = q.t === "box" || q.t === "tent"
+      ? { ...q, x0: w - p.x1, x1: w - p.x0, y0: d - p.y1, y1: d - p.y0 }
+      : { ...q, x: w - p.x, y: d - p.y };
+    p = q;
+  }
   if (p.t === "box" || p.t === "tent") {
     const [x0, y0, x1, y1] = swap ? [p.y0, p.x0, p.y1, p.x1] : [p.x0, p.y0, p.x1, p.y1];
     Object.assign(q, { x0: x0 + dx, y0: y0 + dy, x1: x1 + dx, y1: y1 + dy, swap: !!swap });
@@ -339,41 +353,57 @@ export function placePrim(p, dx, dy, swap) {
 
 export const PROPS = {
   glass: {
-    labels: { default: "Knock over the tea", garden: "Knock over the lemonade", bedroom: "Knock over the energy drink", gym: "Tip out the water bottle", camp: "Spill the cocoa", depot: "Spill the coffee" },
+    knock: true, // only the pet or the person can knock this over
+    labels: { default: "Get the tea spilled", garden: "Get the lemonade spilled", bedroom: "Get the energy drink spilled", gym: "Get the water bottle tipped", camp: "Get the cocoa spilled", depot: "Get the coffee spilled", lab: "Get the beaker spilled" },
     sound: "clink", line: "My drink!",
     prims: (done) => (done
       ? [C(0, 0.05, 0.26, 0, 0.015, "#b98a5a"), B(-0.2, -0.06, 0.01, 0.06, 0.1, 0.15, "#eef2ee")]
       : [C(0, 0, 0.1, 0, 0.26, "#eef2ee", 0.12), C(0, 0, 0.1, 0.26, 0.27, "#b98a5a")]),
   },
   vase: {
-    labels: { default: "Topple the vase", garden: "Topple the flower pot", camp: "Topple the wild flowers", depot: "Topple the office plant" },
+    knock: true, // only the pet or the person can knock this over
+    labels: { default: "Get the vase smashed", garden: "Get the flower pot smashed", camp: "Get the wild flowers toppled", depot: "Get the office plant toppled" },
     sound: "smash", line: "What was that?",
     prims: (done) => (done
       ? [B(-0.25, -0.1, 0, -0.1, 0.05, 0.06, "#5f8fa8"), B(0.02, 0.08, 0, 0.18, 0.2, 0.05, "#5f8fa8"), B(0.1, -0.2, 0, 0.2, -0.08, 0.08, "#5f8fa8"), S(-0.05, 0.15, 0.07, 0.08, "#c8553d")]
       : [C(0, 0, 0.1, 0, 0.3, "#5f8fa8", 0.15), S(-0.07, 0, 0.45, 0.1, "#c8553d"), S(0.08, 0.04, 0.5, 0.09, "#e0a458"), S(0, -0.05, 0.56, 0.08, "#c8553d")]),
   },
   lamp: {
-    labels: { default: "Put the light out", camp: "Put the lantern out" },
-    base: "floor", sound: "click", line: "Who turned that off?", effect: "dark",
+    electric: true, // a mosquito can work this
+    labels: { default: "Turn the light off", camp: "Put the lantern out" }, noun: "lamp",
+    toggle: true, fixed: ["Who turned that off?", "There. Light."],
+    base: "floor", spot: "side", sound: "click", line: "Who turned that off?", effect: "dark",
     prims: (done) => [C(0, 0, 0.2, 0, 0.06, "#4d4a48"), C(0, 0, 0.03, 0.06, 1.15, "#4d4a48"), C(0, 0, 0.28, 1.1, 1.5, done ? "#8d8578" : "#ffe39b", 0.16)],
   },
   radio: {
-    labels: { default: "Put the radio on", gym: "Turn the music up" },
+    electric: true, // a mosquito can work this
+    labels: { default: "Turn the radio on", gym: "Turn the music up" }, noun: "radio",
+    toggle: true, fixed: ["Not in the mood.", "Peace and quiet."],
     sound: "radio", line: "I like this one.", effect: "loud",
     prims: (done, t) => [B(-0.24, -0.1, 0, 0.24, 0.1, 0.28 + (done ? Math.abs(Math.sin(t * 9)) * 0.03 : 0), "#c8553d"), B(-0.18, 0.1, 0.06, 0, 0.11, 0.22, "#33343b"), B(0.05, 0.1, 0.1, 0.18, 0.11, 0.18, "#f3e3a2"), B(0.18, -0.02, 0.28, 0.21, 0.01, 0.6, "#8c8f96")],
   },
+  // The TV is furniture. This switch sits in front of its screen.
+  tv: {
+    electric: true, // a mosquito can work this
+    labels: { default: "Turn the TV on" }, noun: "telly",
+    base: "fixed", toggle: true, sound: "radio", line: "Did I sit on the remote?", effect: "loud", fixed: ["Nothing's on anyway.", "Off."],
+    prims: () => [],
+  },
   phone: {
+    electric: true, // a mosquito can work this
     labels: { default: "Set the phone ringing" },
     sound: "ring", line: "Hello? ...Hello?",
     prims: (done, t) => [B(-0.16, -0.1, 0, 0.16, 0.1, 0.12, "#3f6d6b"), B(-0.2 + (done ? Math.sin(t * 40) * 0.02 : 0), -0.06, 0.14, 0.2, 0.06, 0.22, "#3f6d6b")],
   },
   clock: {
+    electric: true, // a mosquito can work this
     labels: { default: "Set off the alarm clock", gym: "Set off the stopwatch" },
     sound: "ring", line: "Not now.",
     prims: (done, t) => [C(done ? Math.sin(t * 40) * 0.02 : 0, 0, 0.14, 0.04, 0.3, "#e0a458"), S(-0.1, 0, 0.34, 0.06, "#8c8f96"), S(0.1, 0, 0.34, 0.06, "#8c8f96")],
   },
   books: {
-    labels: { default: "Push the books off", depot: "Scatter the paperwork", camp: "Scatter the maps" },
+    knock: true, // only the pet or the person can knock this over
+    labels: { default: "Get the books knocked off", depot: "Get the paperwork scattered", camp: "Get the maps scattered" },
     sound: "thud", line: "I had those in order.",
     prims: (done) => (done
       ? [B(-0.3, -0.1, 0, 0.0, 0.1, 0.06, "#c8553d"), B(0.05, 0.05, 0, 0.32, 0.25, 0.06, "#2f7f7a"), B(-0.1, -0.3, 0, 0.16, -0.12, 0.06, "#e0a458")]
@@ -387,66 +417,68 @@ export const PROPS = {
       ...(done ? [S(-0.07, 0.05, 0.21, 0.025, "#4b4038"), S(0.04, 0.0, 0.21, 0.025, "#4b4038"), S(0.09, 0.09, 0.21, 0.025, "#4b4038")] : []),
     ],
   },
-  cat: {
-    labels: { default: "Wake the cat" },
-    base: "floor", sound: "meow", line: "What is it, puss?",
-    prims: (done) => (done
-      ? [S(0, 0, 0.22, 0.22, "#4b4753"), S(0.02, 0.06, 0.5, 0.16, "#4b4753"), S(-0.09, 0.06, 0.65, 0.05, "#4b4753"), S(0.12, 0.06, 0.65, 0.05, "#4b4753"), S(0.12, 0.16, 0.52, 0.03, "#f2c14e"), S(0.0, 0.2, 0.52, 0.03, "#f2c14e"), S(-0.25, -0.05, 0.2, 0.07, "#4b4753")]
-      : [S(-0.08, 0, 0.15, 0.2, "#4b4753"), S(0.1, 0.05, 0.15, 0.2, "#4b4753"), S(0.22, 0.16, 0.16, 0.13, "#4b4753"), S(-0.1, 0.22, 0.07, 0.07, "#4b4753")]),
-  },
 };
 
 // Unlisted things that are simply there to be broken.
 Object.assign(PROPS, {
   mug: {
+    knock: true, // only the pet or the person can knock this over
     labels: { default: "Knock over the mug" }, sound: "clink", line: "My mug!",
     prims: (done) => (done
       ? [C(0.02, 0.08, 0.2, 0, 0.012, "#7a5238"), B(-0.14, -0.08, 0.01, 0.06, 0.08, 0.15, "#c8664a")]
       : [C(0, 0, 0.09, 0, 0.2, "#c8664a"), C(0, 0, 0.075, 0.2, 0.205, "#7a5238")]),
   },
   frame: {
+    knock: true, // only the pet or the person can knock this over
     labels: { default: "Tip the photo over" }, sound: "thud", line: "That was Mum.",
     prims: (done) => (done
       ? [B(-0.16, -0.13, 0, 0.16, 0.13, 0.04, "#8a5a3c")]
       : [B(-0.16, -0.03, 0, 0.16, 0.03, 0.36, "#8a5a3c"), B(-0.12, 0.03, 0.05, 0.12, 0.035, 0.31, "#bfe0e4")]),
   },
   cactus: {
+    knock: true, // only the pet or the person can knock this over
     labels: { default: "Push the cactus off" }, sound: "smash", line: "Not the cactus!",
     prims: (done) => (done
       ? [C(0, 0.04, 0.24, 0, 0.03, "#6b4b36"), B(0.05, -0.2, 0, 0.2, -0.06, 0.09, "#c8664a"), S(-0.12, 0.02, 0.09, 0.09, "#5f8257")]
       : [C(0, 0, 0.09, 0, 0.16, "#c8664a", 0.12), S(0, 0, 0.26, 0.1, "#5f8257"), S(0, 0, 0.38, 0.08, "#7fa06a"), S(0.02, 0.02, 0.46, 0.035, "#e0a458")]),
   },
   tower: {
+    knock: true, // only the pet or the person can knock this over
     labels: { default: "Topple the stack" }, sound: "smash", line: "I just washed those.",
     prims: (done) => (done
       ? [C(-0.18, 0.06, 0.12, 0, 0.03, "#f4efe4"), C(0.14, 0.12, 0.12, 0, 0.03, "#8fb0ab"), B(-0.02, -0.2, 0, 0.1, -0.1, 0.05, "#f4efe4"), B(0.16, -0.14, 0, 0.24, -0.04, 0.04, "#f4efe4")]
       : [0, 1, 2, 3, 4].map((i) => C(i % 2 ? 0.015 : -0.01, 0, 0.14, i * 0.07, i * 0.07 + 0.06, i % 2 ? "#8fb0ab" : "#f4efe4"))),
   },
   jar: {
+    knock: true, // only the pet or the person can knock this over
     labels: { default: "Knock the jar over" }, sound: "clink", line: "Oh, come on.",
     prims: (done) => (done
       ? [B(-0.2, -0.08, 0, 0.06, 0.08, 0.16, "#e0a458"), C(0.14, 0.04, 0.08, 0, 0.04, "#8a5a3c"), C(0.1, 0.1, 0.14, 0, 0.012, "#e0a458")]
       : [C(0, 0, 0.1, 0, 0.28, "#e0a458"), C(0, 0, 0.105, 0.28, 0.34, "#8a5a3c")]),
   },
-  bin: {
-    labels: { default: "Tip the bin out" }, base: "floor", sound: "thud", line: "The bin? Really?",
+  pot: {
+    knock: true, // only the pet or the person can knock this over
+    labels: { default: "Knock over the pot plant" }, base: "floor", spot: "side", sound: "smash", line: "My fern!",
     prims: (done) => (done
-      ? [B(-0.3, -0.16, 0, 0.1, 0.16, 0.32, "#6d7a80"), S(0.22, 0.05, 0.06, 0.07, "#f4efe4"), S(0.3, -0.1, 0.05, 0.06, "#e0a458"), S(0.16, 0.2, 0.05, 0.06, "#f4efe4")]
-      : [C(0, 0, 0.17, 0, 0.46, "#6d7a80", 0.21), S(0.03, 0, 0.5, 0.09, "#f4efe4")]),
+      ? [B(-0.24, -0.06, 0, 0.0, 0.14, 0.18, "#c8664a"), C(0.12, 0.08, 0.2, 0, 0.02, "#6b4b36"), S(0.18, -0.12, 0.08, 0.13, "#7fa06a"), S(0.3, 0.0, 0.07, 0.1, "#9cb984")]
+      : [C(0, 0, 0.13, 0, 0.28, "#c8664a", 0.17), C(0, 0, 0.16, 0.28, 0.3, "#6b4b36"), S(-0.05, 0, 0.45, 0.15, "#7fa06a"), S(0.08, 0.05, 0.55, 0.13, "#9cb984"), S(0, -0.06, 0.62, 0.11, "#7fa06a")]),
   },
   gnome: {
-    labels: { default: "Fell the gnome" }, base: "floor", sound: "smash", line: "Gerald!",
+    knock: true, // only the pet or the person can knock this over
+    labels: { default: "Fell the gnome" }, base: "floor", spot: "garden", sound: "smash", line: "Gerald!",
     prims: (done) => (done
       ? [B(-0.1, -0.1, 0, 0.15, 0.1, 0.2, "#4f918c"), S(-0.18, 0, 0.1, 0.1, "#e8b99a"), C(-0.32, 0.06, 0.1, 0, 0.16, "#c8553d", 0.02)]
       : [C(0, 0, 0.15, 0, 0.3, "#4f918c", 0.12), S(0, 0, 0.4, 0.12, "#e8b99a"), S(0.05, 0.05, 0.34, 0.09, "#f1eee8"), C(0, 0, 0.13, 0.46, 0.76, "#c8553d", 0.01)]),
   },
   can: {
-    labels: { default: "Tip the watering can" }, base: "floor", sound: "clink", line: "It was full!",
+    knock: true, // only the pet or the person can knock this over
+    labels: { default: "Tip the watering can" }, base: "floor", spot: "garden", sound: "clink", line: "It was full!",
     prims: (done) => (done
       ? [C(0.1, 0.1, 0.32, 0, 0.012, "#8fd0d4"), B(-0.22, -0.14, 0, 0.14, 0.14, 0.26, "#8c8f96")]
       : [C(0, 0, 0.16, 0, 0.32, "#8c8f96"), C(0, 0, 0.14, 0.32, 0.325, "#8fd0d4"), B(0.14, -0.03, 0.14, 0.34, 0.03, 0.2, "#8c8f96")]),
   },
   cone: {
+    knock: true, // only the pet or the person can knock this over
     labels: { default: "Bowl the cone over" }, base: "floor", sound: "thud", line: "Health and safety!",
     prims: (done) => (done
       ? [B(-0.28, -0.12, 0, 0.1, 0.12, 0.24, "#e0803c"), B(0.1, -0.17, 0, 0.14, 0.17, 0.32, "#e0803c")]

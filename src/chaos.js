@@ -3,11 +3,15 @@
 // Points are counted per room and only kept if you get out. The person's rage multiplies
 // the whole room, but an angrier person is also sharper and faster.
 
+import { PROPS } from "./furniture.js";
+
 /** pts: points. rage: how much it adds to the 0-100 rage meter. cap: most times it counts per room. */
 export const CHAOS = {
-  breakage: { label: "Knocked over", pts: 80, rage: 8 },
-  own: { label: "Smashed their own things", pts: 200, rage: 14, cap: 3 },
+  pet: { label: "The pet knocked over", pts: 100, rage: 8 },
+  own: { label: "They smashed their own things", pts: 200, rage: 14, cap: 3 },
+  barge: { label: "Knocked over in a temper", pts: 100, rage: 8 },
   nuisance: { label: "Nuisances", pts: 150, rage: 12 },
+  flick: { label: "Switched it again", pts: 60, rage: 8, cap: 3 },
   list: { label: "Whole list", pts: 400, rage: 0 },
   chain: { label: "Chains", pts: 40, rage: 2, cap: 12 },
   dodge: { label: "Swats dodged", pts: 75, rage: 6, cap: 6 },
@@ -17,6 +21,26 @@ export const CHAOS = {
   cheek: { label: "Cheeky spot", pts: 150, rage: 5 },
   bitten: { label: "Got away with it", pts: 200, rage: 0 },
 };
+
+/** A missed bite stings: this much rage each time. Miss with the meter full and you are swatted off. */
+export const MISS_RAGE = 25;
+/** Rage drained per second once you have been out of their sight for HIDE_DELAY seconds. */
+export const RAGE_COOL = 9;
+export const HIDE_DELAY = 0.5;
+
+/** Flying faster than this share of top speed is loud. Holding Shift keeps you under it. */
+export const QUIET_PACE = 0.55;
+/** Within this many tiles, loud flying bothers people whether or not they can see you. */
+export const BUZZ_RANGE = 3.2;
+export const BUZZ_RATE = 42;
+/** At full rage they get up and chase you. Out of their sight this long, and they give up. */
+export const LOSE_TIME = 1.5;
+
+/**
+ * Switching their things annoys them more each time: a base amount, more for every time that
+ * same thing has been switched before, and more for every job already waiting on their list.
+ */
+export const SWITCH_RAGE = { base: 4, again: 6, backlog: 5, getUp: 6 };
 
 /** Seconds between one bit of chaos and the next that still count as a chain. */
 export const CHAIN_TIME = 5;
@@ -59,14 +83,15 @@ const round5 = (n) => Math.round(n / 5) * 5;
 
 /** The most a room could ever be worth: everything broken, every cap reached, all bites perfect, top rage. */
 export function roomMax(level, def) {
-  const clutter = level.props.filter((p) => p.clutter).length;
-  const listed = level.props.length - clutter;
-  // Listed props can be smashed by the person and still count as a nuisance, so that is the best use of them.
-  const ownOnClutter = Math.max(0, CHAOS.own.cap - listed);
+  // Each breakable thing goes over once: best of all when the person does it themselves (up to the cap),
+  // otherwise by the pet or the person in a temper.
+  const breakable = level.props.filter((p) => PROPS[p.kind].knock).length;
+  const own = Math.min(CHAOS.own.cap, breakable);
   const points =
-    CHAOS.own.cap * CHAOS.own.pts +
-    (clutter - ownOnClutter) * CHAOS.breakage.pts +
+    own * CHAOS.own.pts +
+    (breakable - own) * CHAOS.pet.pts +
     level.tasks.length * CHAOS.nuisance.pts +
+    (level.props.some((p) => p.tv || p.kind === "lamp" || p.kind === "radio") ? CHAOS.flick.cap * CHAOS.flick.pts : 0) +
     CHAOS.list.pts +
     CHAOS.chain.cap * CHAOS.chain.pts +
     CHAOS.dodge.cap * CHAOS.dodge.pts +
