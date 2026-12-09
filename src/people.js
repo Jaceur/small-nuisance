@@ -30,7 +30,7 @@ export const PEOPLE = [
     time: 110, hits: 2, period: 1.48, zone: 39, perfect: 12,
     hear: 1.15, see: 1.15, fov: 125, range: 6.5, reach: 2.1, windup: 0.95, swatR: 0.8, swatCd: 1.4, speed: 1.9,
     tool: "paper",
-    look: { skin: "#e8b99a", top: "#7d8f6a", legs: "#6d6a78", hair: "#f1eee8", hairStyle: "ring", shoes: "#8a5a3c", glasses: true },
+    look: { skin: "#e8b99a", top: "#7d8f6a", legs: "#6d6a78", hair: "#f1eee8", hairStyle: "ring", shoes: "#8a5a3c", glasses: true, outfit: "cardigan", brows: "#d9d4cc" },
     spots: [SPOTS.ankleL, SPOTS.ankleR, SPOTS.armL, SPOTS.neck],
     lines: {
       curious: ["Hm?", "Is that the kettle?", "Who's there?"],
@@ -75,7 +75,7 @@ export const PEOPLE = [
     time: 115, hits: 3, period: 1.52, zone: 48, perfect: 13,
     hear: 1.15, see: 1.2, fov: 130, range: 6.5, reach: 2.1, windup: 0.86, swatR: 0.85, swatCd: 1.3, speed: 2.2,
     tool: "flipflop",
-    look: { skin: "#d89a78", top: "#e0a458", legs: "#d89a78", shorts: "#4f918c", hair: "#5a3b2e", hairStyle: "bun", shoes: "#d89a78", shades: true, arms: "bare" },
+    look: { skin: "#d89a78", top: "#e0a458", legs: "#d89a78", shorts: "#4f918c", hair: "#5a3b2e", hairStyle: "bun", shoes: "#d89a78", shades: true, arms: "bare", outfit: "swim" },
     spots: [
       { ...SPOTS.belly, when: (p) => p.side === "up" },
       { ...SPOTS.kneeL, when: (p) => p.side === "up" },
@@ -122,7 +122,7 @@ export const PEOPLE = [
     time: 120, hits: 3, period: 1.45, zone: 46, perfect: 12,
     hear: 0.9, see: 1, fov: 110, range: 6, reach: 1.8, windup: 0.78, swatR: 0.9, swatCd: 1.25, speed: 2.4, walk: 1.5,
     tool: "pin", walks: "stations", needs: ["stove"], mustHave: "island",
-    look: { skin: "#a96f4e", top: "#f4efe4", legs: "#4d4a58", hair: "#2f2a2a", hairStyle: "short", shoes: "#33343b", apron: "#c8664a", hat: "chef" },
+    look: { skin: "#a96f4e", top: "#f4efe4", legs: "#4d4a58", hair: "#2f2a2a", hairStyle: "short", shoes: "#33343b", apron: "#c8664a", hat: "chef", outfit: "chef" },
     spots: [SPOTS.neck, SPOTS.armL, SPOTS.armR, SPOTS.ankleL, SPOTS.ankleR],
     lines: {
       curious: ["Not in my kitchen.", "Is that the timer?"],
@@ -150,7 +150,7 @@ export const PEOPLE = [
     time: 120, hits: 3, period: 1.36, zone: 44, perfect: 12,
     hear: 1.15, see: 1.35, fov: 60, range: 7, reach: 2, windup: 0.68, swatR: 0.85, swatCd: 1.15, speed: 2.5,
     tool: "pad",
-    look: { skin: "#f0c9ab", top: "#5b5f97", legs: "#3d3b4c", hair: "#c8664a", hairStyle: "mop", shoes: "#f4efe4", headphones: true },
+    look: { skin: "#f0c9ab", top: "#5b5f97", legs: "#3d3b4c", hair: "#c8664a", hairStyle: "mop", shoes: "#f4efe4", headphones: true, outfit: "hoodie" },
     spots: [SPOTS.neck, SPOTS.armL, SPOTS.armR, SPOTS.ankleL, SPOTS.ankleR],
     lines: {
       curious: ["Did someone say something?", "Lag?"],
@@ -201,7 +201,7 @@ export const PEOPLE = [
     time: 120, hits: 3, period: 1.36, zone: 43, perfect: 11, wobble: 14,
     hear: 0.9, see: 1.25, fov: 115, range: 6.5, reach: 1.9, windup: 0.6, swatR: 0.85, swatCd: 1.15, speed: 2.95,
     tool: "towel",
-    look: { skin: "#7a4d36", top: "#c8664a", legs: "#33343b", shorts: "#33343b", bareLegs: true, hair: "#1f1b1d", hairStyle: "bun", shoes: "#e0a458", band: "#4f918c", arms: "bare" },
+    look: { skin: "#7a4d36", top: "#c8664a", legs: "#33343b", shorts: "#33343b", bareLegs: true, hair: "#1f1b1d", hairStyle: "bun", shoes: "#e0a458", band: "#4f918c", arms: "bare", outfit: "vest", watch: true },
     spots: [SPOTS.neck, SPOTS.armL, SPOTS.armR, SPOTS.ankleL, SPOTS.ankleR, SPOTS.kneeL],
     lines: {
       curious: ["Just... a fly.", "Keep... going."],
@@ -250,7 +250,7 @@ export const PEOPLE = [
     time: 125, hits: 3, period: 1.34, zone: 43, perfect: 11,
     hear: 1.05, see: 1.35, fov: 42, range: 9, reach: 2, windup: 0.55, swatR: 0.85, swatCd: 1.2, speed: 2.35,
     tool: "torch",
-    look: { skin: "#e3b08c", top: "#8a5a3c", legs: "#5f6b57", hair: "#8a4b2e", hairStyle: "short", shoes: "#4a3b34", hat: "beanie", hatColor: "#c8664a", beard: true },
+    look: { skin: "#e3b08c", top: "#8a5a3c", legs: "#5f6b57", hair: "#8a4b2e", hairStyle: "short", shoes: "#4a3b34", hat: "beanie", hatColor: "#c8664a", beard: true, outfit: "flannel" },
     spots: [SPOTS.neck, SPOTS.ankleL, SPOTS.ankleR, SPOTS.armL],
     lines: {
       curious: ["Is it a bear?", "Hello?"],
@@ -300,7 +300,7 @@ export const PEOPLE = [
     time: 130, hits: 4, period: 1.4, zone: 54, perfect: 11, alternate: true,
     hear: 0.95, see: 1.15, fov: 95, range: 6.5, reach: 1.7, windup: 0.5, swatR: 0.9, swatCd: 1.1, speed: 2.5, walk: 1.5,
     tool: "zapper", walks: "patrol",
-    look: { skin: "#c98f6c", top: "#d9a13a", legs: "#d9a13a", hair: "#3a3340", hairStyle: "short", shoes: "#33343b", hat: "cap", hatColor: "#5c8a6c", tank: true, mask: true },
+    look: { skin: "#c98f6c", top: "#d9a13a", legs: "#d9a13a", hair: "#3a3340", hairStyle: "short", shoes: "#33343b", hat: "cap", hatColor: "#5c8a6c", tank: true, mask: true, outfit: "overalls" },
     spots: [SPOTS.neck, SPOTS.ear],
     lines: {
       curious: ["I know that sound.", "Culex? Anopheles?"],
@@ -326,7 +326,7 @@ export const PEOPLE = [
     time: 140, hits: 5, period: 1.28, zone: 44, perfect: 10, alternate: true, wobble: 6,
     hear: 0.9, see: 1.1, fov: 85, range: 6.5, reach: 1.7, windup: 0.48, swatR: 0.8, swatCd: 1.1, speed: 2.6,
     tool: "paper",
-    look: { skin: "#e8b99a", top: "#7f78a8", legs: "#8f88b8", hair: "#5a3b2e", hairStyle: "mop", shoes: "#e8b99a", netted: true },
+    look: { skin: "#e8b99a", top: "#7f78a8", legs: "#8f88b8", hair: "#5a3b2e", hairStyle: "mop", shoes: "#e8b99a", netted: true, outfit: "pyjamas" },
     spots: [SPOTS.neck, SPOTS.ear, SPOTS.ankleL, SPOTS.ankleR],
     feats: ["forgotten", "perfect"],
     lines: {

@@ -100,5 +100,7 @@ practise sneaking, switching, hiding, setting the cat on things and biting on. N
 | `src/audio.js` | All sound, made in code |
 | `src/main.js`, `src/input.js` | Screens, HUD, keyboard and touch, frame loop |
 | `test/` | Tests, including a robot that has to finish every person. `node test/difficulty.js` prints how hard each person is |
+| `test/gallery.html` | Every pet, the mosquito and every person up close, for drawing them. Open `/test/gallery.html` on the local server |
+| `src/debris.js` | Gibs: the bits of broken things |
 
 The font is Red Hat Text, under the SIL Open Font License ([fonts/OFL.txt](fonts/OFL.txt)).

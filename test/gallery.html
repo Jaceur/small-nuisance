@@ -1,0 +1,98 @@
+<!doctype html>
+<!-- A close-up of every character, for drawing them. Open /test/gallery.html with the local server. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Small Nuisance: character gallery</title>
+<style>
+  body { margin: 0; background: #e9ded0; font: 12px system-ui, sans-serif; color: #3a3340; }
+  canvas { display: block; }
+  p { margin: 6px 10px; }
+</style>
+</head>
+<body>
+<p>Pets (old, adult, young; asleep, prowling, crouched), the mosquito, and every person. <a href="?zoom=4">Zoom 4</a> · <a href="?zoom=2">Zoom 2</a> · <a href="?only=pets&kind=cat">Cats</a> · <a href="?only=pets&kind=dog">Dogs</a> · <a href="?only=bugs">Mosquito</a> · <a href="?only=people">People</a></p>
+<canvas id="c"></canvas>
+<script type="module">
+import { drawAnimal } from "../src/animal.js";
+import { drawMosquito, drawPerson } from "../src/characters.js";
+import { PEOPLE } from "../src/people.js";
+import { TUTOR } from "../src/tutorial.js";
+
+const q = new URLSearchParams(location.search);
+const zoom = Number(q.get("zoom") ?? 3);
+const only = q.get("only");
+const canvas = document.getElementById("c");
+const ctx = canvas.getContext("2d");
+const CELL = 64 * zoom;
+const COLS = Math.max(1, Math.floor((innerWidth - 10) / CELL));
+const cells = [];
+
+const headings = [0.6, 2.2, -1, 3.7];
+if (!only || only === "pets") {
+  for (const kind of q.get("kind") ? [q.get("kind")] : ["cat", "dog"]) {
+    for (const age of ["old", "adult", "young"]) {
+      cells.push({ label: `${kind} ${age} asleep`, draw: (t) => drawAnimal(ctx, { kind, age, x: 0, y: 0, z: 0, heading: 0.6, state: "asleep", t, anim: t, moving: false, windup: 1 }, t) });
+      for (const heading of headings) {
+        cells.push({ label: `${kind} ${age} walk ${heading}`, draw: (t) => drawAnimal(ctx, { kind, age, x: 0, y: 0, z: 0, heading, state: "prowl", t, anim: t, moving: true, speed: 3.2, windup: 1 }, t) });
+      }
+      cells.push({ label: `${kind} ${age} crouch`, draw: (t) => drawAnimal(ctx, { kind, age, x: 0, y: 0, z: 0, heading: 0.6, state: "crouch", t: t % 1, anim: t, moving: false, windup: 1 }, t) });
+      cells.push({ label: `${kind} ${age} stalk`, draw: (t) => drawAnimal(ctx, { kind, age, x: 0, y: 0, z: 0, heading: 1.4, state: "stalk", t, anim: t, moving: true, speed: 3.2, windup: 1 }, t) });
+    }
+  }
+}
+if (!only || only === "bugs") {
+  for (const [label, m, o] of [
+    ["flying right", { heading: 0.3 }, { flower: true }],
+    ["flying left", { heading: 2.6 }, { flower: true }],
+    ["fast", { heading: 0.3, pace: 1 }, { flower: true }],
+    ["perched", { heading: 0.3, perched: true }, { flower: true }],
+    ["fed", { heading: 0.3, belly: 1 }, { flower: true }],
+    ["perched fed", { heading: 2.6, perched: true, belly: 1 }, { flower: true }],
+    ["partner", { heading: 2.6 }, { mood: "love" }],
+    ["shock", { heading: 0.3 }, { mood: "shock", flower: true }],
+    ["sad", { heading: 0.3 }, { mood: "sad", flower: true }],
+    ["angry", { heading: 0.3 }, { mood: "angry", flower: true }],
+  ]) {
+    cells.push({ label: `mosquito ${label}`, size: 0.5, draw: (t) => drawMosquito(ctx, { x: 0, y: 0, z: 0, ...m }, t, o) });
+  }
+}
+if (!only || only === "people") {
+  for (const def of [...PEOPLE, TUTOR]) {
+    for (const [angle, extra] of [[0.6, {}], [2.4, {}], [-0.9, {}], [0.9, { state: "hunt", rage: 80 }]]) {
+      cells.push({
+        label: `${def.id ?? def.name} ${angle}`, tall: true,
+        draw: (t) => drawPerson(ctx, { x: 0, y: 0, angle, gaze: angle, look: angle, pose: "stand", seat: 0, anim: t, def, rage: 0, state: "idle", swat: { phase: "idle" }, rest: false, ...extra }, t),
+      });
+    }
+  }
+}
+
+const rows = Math.ceil(cells.length / COLS);
+canvas.width = COLS * CELL;
+canvas.height = rows * CELL;
+function frame(now) {
+  const t = now / 1000;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  cells.forEach((c, i) => {
+    const x = (i % COLS) * CELL;
+    const y = Math.floor(i / COLS) * CELL;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = i % 2 ? "#ddd0bf" : "#e4d8c8";
+    ctx.fillRect(x, y, CELL, CELL);
+    ctx.fillStyle = "#6b6377";
+    ctx.font = "12px system-ui, sans-serif";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "alphabetic";
+    ctx.fillText(c.label, x + 4, y + 12);
+    const k = zoom * (c.tall ? 0.7 : c.size ? 1.2 : 1);
+    ctx.setTransform(k, 0, 0, k, x + CELL / 2, y + CELL * (c.tall ? 0.9 : c.size ? 0.55 : 0.7));
+    c.draw(t);
+  });
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
